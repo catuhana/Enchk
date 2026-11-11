@@ -53,7 +53,7 @@ dependencies {
     implementation(libs.fabric.loader)
     implementation(libs.fabric.language.kotlin)
 
-    include(implementation(libs.betterconfig.fabric.get())!!)
+    include(implementation(libs.betterconfig.fabric.get()) ?: return@dependencies)
 
     listOf(
         libs.mc.seed,
