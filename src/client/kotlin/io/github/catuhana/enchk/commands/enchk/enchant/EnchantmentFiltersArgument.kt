@@ -11,7 +11,7 @@ import net.minecraft.commands.arguments.item.ItemInput
 import net.minecraft.commands.suggestions.SuggestionContext
 import java.util.concurrent.CompletableFuture
 
-class EnchantmentFiltersArgument : ArgumentType<EnchantmentFilters> {
+object EnchantmentFiltersArgument : ArgumentType<EnchantmentFilters> {
     override fun parse(reader: StringReader): EnchantmentFilters =
         parse(reader, CommandBox.grabParseContext())
 

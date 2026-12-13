@@ -15,8 +15,15 @@ import net.minecraft.commands.suggestions.SuggestionContext
 import net.minecraft.network.chat.Component
 import java.util.concurrent.CompletableFuture
 
-class EnchantableItemArgument : ArgumentType<ItemInput> {
+object EnchantableItemArgument : ArgumentType<ItemInput> {
     private val vanilla = ItemArgument.item()
+
+    private val NOT_ENCHANTABLE = DynamicCommandExceptionType { item ->
+        Component.translatable(
+            "commands.enchk.subcommand.enchant.isNotEnchantable",
+            item
+        )
+    }
 
     override fun parse(reader: StringReader): ItemInput = parse(reader, CommandBox.grabParseContext())
 
@@ -56,14 +63,5 @@ class EnchantableItemArgument : ArgumentType<ItemInput> {
         }
 
         return builder.buildFuture()
-    }
-
-    private companion object {
-        val NOT_ENCHANTABLE = DynamicCommandExceptionType { item ->
-            Component.translatable(
-                "commands.enchk.subcommand.enchant.isNotEnchantable",
-                item
-            )
-        }
     }
 }
