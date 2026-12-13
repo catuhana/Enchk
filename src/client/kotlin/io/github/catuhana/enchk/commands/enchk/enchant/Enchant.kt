@@ -12,6 +12,7 @@ import net.minecraft.commands.arguments.item.ItemInput
 import com.mojang.brigadier.Command as BrigadierCommand
 
 internal const val ITEM_ARG = "item"
+internal const val ENCHANTMENTS_ARG = "enchantments"
 internal const val FILTERS_ARG = "filters"
 
 object Enchant : Command("enchant") {
@@ -19,15 +20,22 @@ object Enchant : Command("enchant") {
         then(
             ClientCommands.argument(ITEM_ARG, EnchantableItemArgument)
                 .then(
-                    ClientCommands.argument(FILTERS_ARG, EnchantmentFiltersArgument)
-                        .executes(::execute)
+                    ClientCommands.literal("exact")
+                        .then(
+                            ClientCommands.argument(ENCHANTMENTS_ARG, ExactEnchantmentsArgument)
+                                .executes { execute(it, ENCHANTMENTS_ARG) }
+                        )
+                )
+                .then(
+                    ClientCommands.argument(FILTERS_ARG, EnchantmentClausesArgument)
+                        .executes { execute(it, FILTERS_ARG) }
                 )
         )
     }
 
-    private fun execute(context: CommandContext<FabricClientCommandSource>): Int {
+    private fun execute(context: CommandContext<FabricClientCommandSource>, filtersArg: String): Int {
         val item = context.getArgument(ITEM_ARG, ItemInput::class.java)
-        val filters = context.getArgument(FILTERS_ARG, EnchantmentFilters::class.java)
+        val filters = context.getArgument(filtersArg, EnchantmentFilters::class.java)
         val enchantingTable = EnchantingTable.of(context.source.holderLookups())
 
         val stack = item.toStack()

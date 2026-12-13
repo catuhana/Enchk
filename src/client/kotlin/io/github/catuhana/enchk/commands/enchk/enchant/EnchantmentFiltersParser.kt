@@ -2,12 +2,14 @@ package io.github.catuhana.enchk.commands.enchk.enchant
 
 import com.mojang.brigadier.StringReader
 import com.mojang.brigadier.exceptions.CommandSyntaxException
+import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import io.github.catuhana.enchk.util.keyOrThrow
-import io.github.catuhana.enchk.util.matches
+import io.github.catuhana.enchk.util.suggestResources
+import io.github.catuhana.enchk.util.suggestStrings
 import net.minecraft.commands.arguments.ResourceArgument
 import net.minecraft.core.Holder
 import net.minecraft.core.registries.Registries
@@ -18,22 +20,15 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.enchantment.Enchantment
 import java.util.concurrent.CompletableFuture
 
-internal class EnchantmentFiltersParser(
-    private val reader: StringReader,
-    private val enchantingTable: EnchantingTable,
-    private val stack: ItemStack?
+internal abstract class FilterParser<T : EnchantmentFilters>(
+    protected val reader: StringReader,
+    protected val enchantingTable: EnchantingTable,
+    protected val stack: ItemStack?
 ) {
     private var suggestStart = reader.cursor
     private var suggest: SuggestionsBuilder.() -> Unit = {}
 
-    fun parse(): EnchantmentFilters {
-        expect { suggestKeywords(ALL_KEYWORDS) }
-
-        return when (val keyword = readKeyword(ALL_KEYWORDS)) {
-            EXACT -> parseExact()
-            else -> parseClauses(keyword)
-        }
-    }
+    abstract fun parse(): T
 
     fun suggestions(builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
         try {
@@ -41,136 +36,53 @@ internal class EnchantmentFiltersParser(
         } catch (_: CommandSyntaxException) {
         }
 
-        val offset = builder.createOffset(suggestStart)
-        offset.suggest()
-
-        return offset.buildFuture()
+        return builder.createOffset(suggestStart).apply(suggest).buildFuture()
     }
 
-    private fun parseExact(): EnchantmentFilters.Exact {
-        val wanted = LinkedHashMap<Holder<Enchantment>, Int>()
-
-        space()
-        do {
-            val enchantment = readEnchantment(taken = keysOf(wanted.keys))
-
-            beginLevel(enchantment, wildcard = false)
-
-            wanted[enchantment] = readLevel(enchantment)
-        } while (hasNext { suggestEnchantments(keysOf(wanted.keys)) })
-
-        return EnchantmentFilters.Exact(wanted)
-    }
-
-    private fun parseClauses(first: String): EnchantmentFilters.Clauses {
-        val enchantmentClauses = mutableListOf<EnchantmentClause>()
-        var keyword = first
-
-        while (true) {
-            space()
-
-            val negated = keyword == WITHOUT
-            val enchantment = readEnchantment(taken = if (negated) emptySet() else enchantmentClauses.withTaken())
-
-            beginLevel(enchantment, wildcard = true)
-            val level = if (acceptWildcard())
-                EnchantmentLevel.Wildcard
-            else
-                EnchantmentLevel.Fixed(readLevel(enchantment))
-
-            val enchantmentClause = EnchantmentClause(enchantment, level, negated)
-            if (enchantmentClauses.any {
-                    it.enchantment.keyOrThrow() == enchantment.keyOrThrow() && it.conflictsWith(enchantmentClause)
-                })
-                throw CONFLICTING_CLAUSES.createWithContext(reader)
-
-            enchantmentClauses += enchantmentClause
-
-            if (!hasNext { suggestKeywords(CLAUSE_KEYWORDS) })
-                break
-            keyword = readKeyword(CLAUSE_KEYWORDS)
-        }
-
-        return EnchantmentFilters.Clauses(enchantmentClauses)
-    }
-
-    private fun List<EnchantmentClause>.withTaken(): Set<ResourceKey<Enchantment>> =
-        filter { !it.negated }
-            .map { it.enchantment.keyOrThrow() }
-            .toSet()
-
-    private fun keysOf(holders: Collection<Holder<Enchantment>>): Set<ResourceKey<Enchantment>> =
-        holders.mapTo(HashSet()) { it.keyOrThrow() }
-
-    private fun EnchantmentClause.conflictsWith(other: EnchantmentClause): Boolean = when {
-        !negated && !other.negated -> true
-        negated && other.negated -> level == other.level || level == EnchantmentLevel.Wildcard || other.level == EnchantmentLevel.Wildcard
-        else -> {
-            val [with, without] = if (negated)
-                other to this
-            else
-                this to other
-
-            without.level == EnchantmentLevel.Wildcard || without.level == with.level
-        }
-    }
-
-    private fun readEnchantment(taken: Set<ResourceKey<Enchantment>> = emptySet()): Holder<Enchantment> {
-        expect { suggestEnchantments(taken) }
-
+    protected fun readEnchantment(): Holder<Enchantment> {
         val start = reader.cursor
         val id = Identifier.read(reader)
         val key = ResourceKey.create(Registries.ENCHANTMENT, id)
         val enchantment = enchantingTable.getEnchantment(key).orElseThrow {
+            reader.cursor = start
             ResourceArgument.ERROR_UNKNOWN_RESOURCE.createWithContext(reader, id, Registries.ENCHANTMENT.identifier())
         }
 
         if (!enchantingTable.isTableEnchantment(enchantment)) {
             reader.cursor = start
-
             throw NOT_IN_TABLE.createWithContext(reader, enchantment.keyOrThrow().identifier())
         }
-
-        if (enchantment.keyOrThrow() in taken)
-            throw DUPLICATE_ENCHANTMENT.createWithContext(reader)
 
         return enchantment
     }
 
-    private fun beginLevel(enchantment: Holder<Enchantment>, wildcard: Boolean) {
-        space()
-
-        expect { suggestLevels(enchantment, wildcard) }
-    }
-
-    private fun readLevel(enchantment: Holder<Enchantment>): Int {
+    protected fun readLevel(enchantment: Holder<Enchantment>): Int {
+        val start = reader.cursor
         val level = reader.readInt()
         val def = enchantment.value()
 
-        if (level !in def.minLevel..def.maxLevel)
-            throw BAD_LEVEL.createWithContext(
-                reader,
-                level
-            )
+        if (level !in def.minLevel..def.maxLevel) {
+            reader.cursor = start
+            throw BAD_LEVEL.createWithContext(reader, level)
+        }
 
         return level
     }
 
-    private fun readKeyword(allowed: List<String>): String {
-        val keyword = reader.readUnquotedString()
-
-        if (keyword !in allowed)
-            throw UNKNOWN_KEYWORD.createWithContext(reader, keyword)
-
-        return keyword
+    protected fun levelsFor(enchantment: Holder<Enchantment>): Set<Int> {
+        val def = enchantment.value()
+        return if (stack != null)
+            enchantingTable.obtainableLevels(enchantment, stack)
+        else
+            (def.minLevel..def.maxLevel).toSet()
     }
 
-    private fun space() {
+    protected fun space() {
         reader.expect(' ')
         reader.skipWhitespace()
     }
 
-    private fun hasNext(next: SuggestionsBuilder.() -> Unit): Boolean {
+    protected fun hasNext(next: SuggestionsBuilder.() -> Unit): Boolean {
         if (!reader.canRead())
             return false
 
@@ -180,57 +92,23 @@ internal class EnchantmentFiltersParser(
         return reader.canRead()
     }
 
-    private fun acceptWildcard(): Boolean =
-        (reader.canRead() && reader.peek() == '*').also { if (it) reader.skip() }
-
-    private fun expect(suggester: SuggestionsBuilder.() -> Unit) {
+    protected fun expect(suggester: SuggestionsBuilder.() -> Unit) {
         suggestStart = reader.cursor
         suggest = suggester
     }
 
-    private fun SuggestionsBuilder.suggestKeywords(keywords: List<String>) =
-        keywords.filter { it.startsWith(remainingLowerCase) }.forEach(::suggest)
+    protected fun SuggestionsBuilder.suggestEnchantments(predicate: (Holder.Reference<Enchantment>) -> Boolean) {
+        val ids = enchantingTable.enchantments
+            .asSequence()
+            .filter { stack == null || enchantingTable.canApply(it, stack) }
+            .filter(predicate)
+            .map { it.key().identifier() }
+            .asIterable()
 
-    private fun SuggestionsBuilder.suggestLevels(enchantment: Holder<Enchantment>, wildcard: Boolean) {
-        val def = enchantment.value()
-        val levels = if (stack != null)
-            enchantingTable.obtainableLevels(enchantment, stack)
-        else
-            (def.minLevel..def.maxLevel).toSet()
-
-        val options = levels.map(Int::toString) +
-                if (wildcard)
-                    listOf("*")
-                else
-                    emptyList()
-
-        options.filter {
-            it.startsWith(remainingLowerCase)
-        }.forEach(::suggest)
+        suggestResources(ids)
     }
 
-    private fun SuggestionsBuilder.suggestEnchantments(taken: Set<ResourceKey<Enchantment>>) {
-        for (reference in enchantingTable.enchantments) {
-            if (reference.key() in taken)
-                continue
-
-            if (stack != null && !enchantingTable.canApply(reference, stack))
-                continue
-
-            val identifier = reference.key().identifier()
-            if (identifier.matches(remaining))
-                suggest(identifier.toString())
-        }
-    }
-
-    private companion object {
-        const val EXACT = "exact"
-        const val WITH = "with"
-        const val WITHOUT = "without"
-
-        val CLAUSE_KEYWORDS = listOf(WITH, WITHOUT)
-        val ALL_KEYWORDS = listOf(WITH, WITHOUT, EXACT)
-
+    protected companion object {
         val BAD_LEVEL = DynamicCommandExceptionType { level ->
             Component.translatable("commands.enchk.subcommand.enchant.badLevel", level)
         }
@@ -240,12 +118,181 @@ internal class EnchantmentFiltersParser(
         val DUPLICATE_ENCHANTMENT = SimpleCommandExceptionType(
             Component.translatable("commands.enchk.subcommand.enchant.duplicateEnchantment")
         )
+        val INCOMPATIBLE_ENCHANTMENTS = Dynamic2CommandExceptionType { enchantment, existing ->
+            Component.translatable("commands.enchk.subcommand.enchant.incompatibleEnchantments", enchantment, existing)
+        }
         val NOT_IN_TABLE = DynamicCommandExceptionType { enchantment ->
             Component.translatable("commands.enchk.subcommand.enchant.notInTable", enchantment)
         }
-        val UNKNOWN_KEYWORD =
-            DynamicCommandExceptionType { keyword ->
-                Component.translatable("commands.enchk.subcommand.enchant.unknownKeyword", keyword)
+        val UNKNOWN_KEYWORD = DynamicCommandExceptionType { keyword ->
+            Component.translatable("commands.enchk.subcommand.enchant.unknownKeyword", keyword)
+        }
+    }
+}
+
+internal class ExactEnchantmentsParser(
+    reader: StringReader,
+    enchantingTable: EnchantingTable,
+    stack: ItemStack?
+) : FilterParser<EnchantmentFilters.Exact>(reader, enchantingTable, stack) {
+    override fun parse(): EnchantmentFilters.Exact {
+        val wanted = LinkedHashMap<Holder<Enchantment>, Int>()
+
+        do {
+            expect { suggestEnchantments { wanted.canAdd(it) } }
+
+            val start = reader.cursor
+            val enchantment = readEnchantment()
+            val key = enchantment.keyOrThrow()
+
+            if (wanted.keys.any { it.keyOrThrow() == key }) {
+                reader.cursor = start
+                throw DUPLICATE_ENCHANTMENT.createWithContext(reader)
             }
+
+            wanted.keys.firstOrNull { !Enchantment.areCompatible(it, enchantment) }?.let { existing ->
+                reader.cursor = start
+                throw INCOMPATIBLE_ENCHANTMENTS.createWithContext(
+                    reader,
+                    key.identifier(),
+                    existing.keyOrThrow().identifier()
+                )
+            }
+
+            space()
+            expect { suggestStrings(levelsFor(enchantment).map(Int::toString)) }
+
+            wanted[enchantment] = readLevel(enchantment)
+        } while (hasNext { suggestEnchantments { wanted.canAdd(it) } })
+
+        return EnchantmentFilters.Exact(wanted)
+    }
+
+    private fun Map<Holder<Enchantment>, Int>.canAdd(candidate: Holder.Reference<Enchantment>): Boolean =
+        keys.none { it.keyOrThrow() == candidate.key() || !Enchantment.areCompatible(it, candidate) }
+}
+
+internal class EnchantmentClausesParser(
+    reader: StringReader,
+    enchantingTable: EnchantingTable,
+    stack: ItemStack?
+) : FilterParser<EnchantmentFilters.Clauses>(reader, enchantingTable, stack) {
+    override fun parse(): EnchantmentFilters.Clauses {
+        val clauses = mutableListOf<EnchantmentClause>()
+
+        do {
+            expect { suggestStrings(CLAUSE_KEYWORDS) }
+            val negated = readKeyword() == WITHOUT
+
+            space()
+            expect { suggestEnchantments { clauses.canSuggest(it, negated) } }
+
+            val enchStart = reader.cursor
+            val enchantment = readEnchantment()
+            val key = enchantment.keyOrThrow()
+
+            if (!negated) {
+                if (clauses.any { !it.negated && it.key == key }) {
+                    reader.cursor = enchStart
+                    throw DUPLICATE_ENCHANTMENT.createWithContext(reader)
+                }
+
+                clauses.firstOrNull { !it.negated && !Enchantment.areCompatible(it.enchantment, enchantment) }
+                    ?.let { existing ->
+                        reader.cursor = enchStart
+                        throw INCOMPATIBLE_ENCHANTMENTS.createWithContext(
+                            reader,
+                            key.identifier(),
+                            existing.key.identifier()
+                        )
+                    }
+            }
+
+            if (clauses.hasNoValidLevel(enchantment, negated)) {
+                reader.cursor = enchStart
+                throw CONFLICTING_CLAUSES.createWithContext(reader)
+            }
+
+            space()
+            expect { suggestStrings(clauses.allowedLevelOptions(enchantment, negated)) }
+
+            val levelStart = reader.cursor
+            val level = if (acceptWildcard())
+                EnchantmentLevel.Wildcard
+            else
+                EnchantmentLevel.Fixed(readLevel(enchantment))
+
+            val clause = EnchantmentClause(enchantment, level, negated)
+            if (clauses.any { it.conflictsWith(clause) }) {
+                reader.cursor = levelStart
+                throw CONFLICTING_CLAUSES.createWithContext(reader)
+            }
+
+            clauses += clause
+        } while (hasNext { suggestStrings(CLAUSE_KEYWORDS) })
+
+        return EnchantmentFilters.Clauses(clauses)
+    }
+
+    private fun readKeyword(): String {
+        val start = reader.cursor
+        val keyword = reader.readUnquotedString()
+
+        if (keyword !in CLAUSE_KEYWORDS) {
+            reader.cursor = start
+            throw UNKNOWN_KEYWORD.createWithContext(reader, keyword)
+        }
+
+        return keyword
+    }
+
+    private fun acceptWildcard(): Boolean =
+        (reader.canRead() && reader.peek() == '*').also { if (it) reader.skip() }
+
+    private fun List<EnchantmentClause>.canSuggest(
+        candidate: Holder.Reference<Enchantment>,
+        negated: Boolean
+    ): Boolean {
+        if (any { !it.negated && it.key != candidate.key() && !Enchantment.areCompatible(it.enchantment, candidate) })
+            return false
+
+        return allowedLevelOptions(candidate, negated).isNotEmpty()
+    }
+
+    private fun List<EnchantmentClause>.hasNoValidLevel(
+        enchantment: Holder<Enchantment>,
+        negated: Boolean
+    ): Boolean {
+        val wildcardClause = EnchantmentClause(enchantment, EnchantmentLevel.Wildcard, negated)
+        if (none { it.conflictsWith(wildcardClause) })
+            return false
+
+        val def = enchantment.value()
+        return (def.minLevel..def.maxLevel).all { level ->
+            val fixedClause = EnchantmentClause(enchantment, EnchantmentLevel.Fixed(level), negated)
+            any { it.conflictsWith(fixedClause) }
+        }
+    }
+
+    private fun List<EnchantmentClause>.allowedLevelOptions(
+        enchantment: Holder<Enchantment>,
+        negated: Boolean
+    ): List<String> = buildList {
+        for (level in levelsFor(enchantment)) {
+            val candidate = EnchantmentClause(enchantment, EnchantmentLevel.Fixed(level), negated)
+            if (this@allowedLevelOptions.none { it.conflictsWith(candidate) })
+                add(level.toString())
+        }
+
+        val wildcard = EnchantmentClause(enchantment, EnchantmentLevel.Wildcard, negated)
+        if (this@allowedLevelOptions.none { it.conflictsWith(wildcard) })
+            add("*")
+    }
+
+    private companion object {
+        const val WITH = "with"
+        const val WITHOUT = "without"
+
+        val CLAUSE_KEYWORDS = listOf(WITH, WITHOUT)
     }
 }

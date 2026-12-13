@@ -41,7 +41,8 @@ class EnchantingTable(registries: HolderLookup.Provider) {
         stack.`is`(Items.BOOK) || enchantment.value().isPrimaryItem(stack)
 
     fun isEnchantable(stack: ItemStack): Boolean =
-        stack.`is`(Items.BOOK) || enchantments.any { it.value().isPrimaryItem(stack) }
+        stack.has(DataComponents.ENCHANTABLE) &&
+            (stack.`is`(Items.BOOK) || enchantments.any { it.value().isPrimaryItem(stack) })
 
     fun obtainableLevels(enchantment: Holder<Enchantment>, stack: ItemStack): Set<Int> {
         val enchantability = stack.get(DataComponents.ENCHANTABLE)?.value() ?: return emptySet()

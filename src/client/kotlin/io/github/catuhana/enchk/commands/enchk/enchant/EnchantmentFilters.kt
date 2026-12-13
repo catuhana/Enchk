@@ -25,10 +25,26 @@ data class EnchantmentClause(
     val level: EnchantmentLevel,
     val negated: Boolean
 ) {
-    private val key = enchantment.keyOrThrow()
+    val key = enchantment.keyOrThrow()
 
     fun test(enchantments: List<EnchantmentInstance>): Boolean =
         enchantments.any { it.enchantment().keyOrThrow() == key && level.matches(it.level) } != negated
+
+    fun conflictsWith(other: EnchantmentClause): Boolean {
+        if (key != other.key)
+            return false
+
+        return when {
+            !negated && !other.negated -> true
+            negated && other.negated ->
+                level == other.level || level == EnchantmentLevel.Wildcard || other.level == EnchantmentLevel.Wildcard
+
+            else -> {
+                val [with, without] = if (negated) other to this else this to other
+                with.level is EnchantmentLevel.Fixed || without.level == EnchantmentLevel.Wildcard
+            }
+        }
+    }
 }
 
 sealed interface EnchantmentLevel {
