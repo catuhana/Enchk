@@ -10,10 +10,10 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.enchantment.Enchantment
 
 private val NOT_APPLICABLE = Dynamic2CommandExceptionType { enchantment, item ->
-    Component.translatable("commands.enchk.subcommand.enchant.notApplicable", enchantment, item)
+    Component.translatable("enchk.commands.subcommand.enchant.notApplicable", enchantment, item)
 }
 private val LEVEL_NOT_OBTAINABLE = Dynamic3CommandExceptionType { enchantment, level, item ->
-    Component.translatable("commands.enchk.subcommand.enchant.levelNotObtainable", enchantment, level, item)
+    Component.translatable("enchk.commands.subcommand.enchant.levelNotObtainable", enchantment, level, item)
 }
 
 internal fun EnchantmentFilters.validate(

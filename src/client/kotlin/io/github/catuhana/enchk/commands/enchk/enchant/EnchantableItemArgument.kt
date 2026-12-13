@@ -20,7 +20,7 @@ object EnchantableItemArgument : ClientArgumentType<ItemInput>() {
 
     private val NOT_ENCHANTABLE = DynamicCommandExceptionType { item ->
         Component.translatable(
-            "commands.enchk.subcommand.enchant.isNotEnchantable",
+            "enchk.commands.subcommand.enchant.isNotEnchantable",
             item
         )
     }

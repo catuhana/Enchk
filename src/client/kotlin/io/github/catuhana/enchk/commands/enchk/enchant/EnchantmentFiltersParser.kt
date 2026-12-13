@@ -110,22 +110,22 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
 
     protected companion object {
         val BAD_LEVEL = DynamicCommandExceptionType { level ->
-            Component.translatable("commands.enchk.subcommand.enchant.badLevel", level)
+            Component.translatable("enchk.commands.subcommand.enchant.badLevel", level)
         }
         val CONFLICTING_CLAUSES = SimpleCommandExceptionType(
-            Component.translatable("commands.enchk.subcommand.enchant.conflictingClauses")
+            Component.translatable("enchk.commands.subcommand.enchant.conflictingClauses")
         )
         val DUPLICATE_ENCHANTMENT = SimpleCommandExceptionType(
-            Component.translatable("commands.enchk.subcommand.enchant.duplicateEnchantment")
+            Component.translatable("enchk.commands.subcommand.enchant.duplicateEnchantment")
         )
         val INCOMPATIBLE_ENCHANTMENTS = Dynamic2CommandExceptionType { enchantment, existing ->
-            Component.translatable("commands.enchk.subcommand.enchant.incompatibleEnchantments", enchantment, existing)
+            Component.translatable("enchk.commands.subcommand.enchant.incompatibleEnchantments", enchantment, existing)
         }
         val NOT_IN_TABLE = DynamicCommandExceptionType { enchantment ->
-            Component.translatable("commands.enchk.subcommand.enchant.notInTable", enchantment)
+            Component.translatable("enchk.commands.subcommand.enchant.notInTable", enchantment)
         }
         val UNKNOWN_KEYWORD = DynamicCommandExceptionType { keyword ->
-            Component.translatable("commands.enchk.subcommand.enchant.unknownKeyword", keyword)
+            Component.translatable("enchk.commands.subcommand.enchant.unknownKeyword", keyword)
         }
     }
 }

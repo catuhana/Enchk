@@ -39,6 +39,7 @@ object ItemThrower {
         requireCrackedRng: Boolean = true,
         waitForItems: Boolean = false,
         onThrown: (sent: Int, total: Int) -> Unit = { _, _ -> },
+        onWaitingForItems: () -> Unit = {},
         onItemSpawn: (ClientboundAddEntityPacket) -> Unit = {}
     ): ThrowOutcome {
         if (count <= 0) return ThrowOutcome.Success
@@ -100,6 +101,7 @@ object ItemThrower {
                                         outcome = ThrowOutcome.Failed(result)
                                         return@launch
                                     }
+                                    onWaitingForItems()
                                 }
 
                                 is PlayerRng.ThrowResult.Throttled -> {

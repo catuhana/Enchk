@@ -13,11 +13,7 @@ object Chat {
         Minecraft.getInstance().gui.hud.chat.addClientSystemMessage(message)
     }
 
-    fun sendFeedback(@Translatable key: String, vararg args: Any) {
-        sendFeedback(Component.translatable(key, *args))
-    }
-
-    fun sendError(message: Component) {
+    private fun sendError(message: Component) {
         sendFeedback(Component.empty().append(message).withStyle(ChatFormatting.RED))
     }
 
@@ -29,8 +25,12 @@ object Chat {
         sendFeedback(Component.translatable(key, *args).withStyle(ChatFormatting.YELLOW))
     }
 
+    private fun sendHelp(message: Component) {
+        sendFeedback(Component.empty().append(message).withStyle(ChatFormatting.GRAY))
+    }
+
     fun sendHelp(@Translatable key: String, vararg args: Any) {
-        sendFeedback(Component.translatable(key, *args).withStyle(ChatFormatting.AQUA))
+        sendHelp(Component.translatable(key, *args))
     }
 
     fun setOverlay(message: Component, durationTicks: Int? = null) {
@@ -41,15 +41,29 @@ object Chat {
         }
     }
 
-    fun commandButton(@Translatable key: String, command: String): MutableComponent =
-        commandButton(Component.translatable(key), command)
+    private fun actionButton(@Translatable key: String, command: String, colour: ChatFormatting): MutableComponent {
+        val hover = Component.translatable(
+            "enchk.commands.button.hover",
+            Component.literal(command).withStyle(ChatFormatting.WHITE)
+        ).withStyle(ChatFormatting.GRAY)
 
-    private fun commandButton(label: MutableComponent, command: String): MutableComponent =
-        label.withStyle { style ->
-            style
-                .applyFormat(ChatFormatting.UNDERLINE)
-                .withColor(ChatFormatting.GREEN)
-                .withClickEvent(ClickEvent.RunCommand(command))
-                .withHoverEvent(HoverEvent.ShowText(Component.literal(command)))
-        }
+        return Component.empty()
+            .append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
+            .append(Component.translatable(key).withStyle(colour))
+            .append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY))
+            .withStyle { style ->
+                style
+                    .withClickEvent(ClickEvent.RunCommand(command))
+                    .withHoverEvent(HoverEvent.ShowText(hover))
+            }
+    }
+
+    fun cancelButton(): MutableComponent =
+        actionButton("enchk.commands.button.cancel", "/enchk cancel", ChatFormatting.RED)
+
+    fun syncButton(@Translatable key: String = "enchk.commands.button.sync"): MutableComponent =
+        actionButton(key, "/enchk crack", ChatFormatting.LIGHT_PURPLE)
+
+    fun withHover(base: MutableComponent, tooltip: Component): MutableComponent =
+        base.withStyle { it.withHoverEvent(HoverEvent.ShowText(tooltip)) }
 }

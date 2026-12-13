@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
@@ -384,7 +385,12 @@ object PlayerRng {
             notifyListeners(RngCallEvent(reason, maintained = false))
         }
         if (state !is PlayerCrackState.Uncracked) {
-            Chat.sendError("enchk.rng.reset", reason.resetMessage)
+            Chat.sendFeedback(
+                Component.translatable("enchk.rng.reset", reason.resetMessage)
+                    .withStyle(ChatFormatting.RED)
+                    .append(" ")
+                    .append(Chat.syncButton("enchk.commands.button.resync"))
+            )
             state = PlayerCrackState.Uncracked
         }
     }

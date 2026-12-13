@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
+import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 
 /**
@@ -41,12 +42,11 @@ object EnchkActions {
         val current = activeJob
         if (current != null && current.isActive) {
             val runningName = activeName ?: "action"
-            Chat.sendError(
-                Component.translatable(
-                    "commands.enchk.busy",
-                    runningName,
-                    Chat.commandButton("commands.enchk.button.cancel", "/enchk cancel")
-                )
+            Chat.sendFeedback(
+                Component.translatable("enchk.commands.busy", runningName)
+                    .withStyle(ChatFormatting.RED)
+                    .append(" ")
+                    .append(Chat.cancelButton())
             )
             return false
         }

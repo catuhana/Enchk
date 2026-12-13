@@ -5,6 +5,7 @@ import io.github.catuhana.enchk.features.CCrackRngGen
 import io.github.catuhana.enchk.util.Chat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
@@ -27,15 +28,17 @@ object SeedCracker {
 
     private suspend fun crack() {
         Chat.sendFeedback(
-            Component.translatable("commands.enchk.subcommand.crack.starting")
+            Component.translatable("enchk.commands.subcommand.crack.starting")
+                .withStyle(ChatFormatting.GRAY)
                 .append(" ")
-                .append(Chat.commandButton("commands.enchk.button.cancel", "/enchk cancel"))
+                .append(Chat.cancelButton())
         )
 
         try {
             for (attempt in 1..MAX_ATTEMPTS) {
                 Chat.setOverlay(
-                    Component.translatable("commands.enchk.subcommand.crack.attempt", attempt, MAX_ATTEMPTS),
+                    Component.translatable("enchk.commands.subcommand.crack.attempt", attempt, MAX_ATTEMPTS)
+                        .withStyle(ChatFormatting.LIGHT_PURPLE),
                     durationTicks = 100
                 )
 
@@ -70,7 +73,7 @@ object SeedCracker {
 
                     is ThrowOutcome.UnexpectedRng -> {
                         Chat.sendError(
-                            "commands.enchk.subcommand.crack.unexpectedCall",
+                            "enchk.commands.subcommand.crack.unexpectedCall",
                             outcome.callType.resetMessage
                         )
                         return
@@ -102,14 +105,29 @@ object SeedCracker {
                 if (seeds.size == 1) {
                     val seed = seeds[0]
                     PlayerRng.setCracked(seed)
-                    Chat.sendFeedback("commands.enchk.subcommand.crack.success", seed.toString(16))
+                    val seedHover = Component.translatable(
+                        "enchk.commands.subcommand.crack.success.seed",
+                        Component.literal(seed.toString(16)).withStyle(ChatFormatting.LIGHT_PURPLE)
+                    ).withStyle(ChatFormatting.GRAY)
+                    Chat.sendFeedback(
+                        Chat.withHover(
+                            Component.translatable("enchk.commands.subcommand.crack.success")
+                                .withStyle(ChatFormatting.GREEN)
+                                .append(" ")
+                                .append(
+                                    Component.translatable("enchk.commands.subcommand.crack.success.detail")
+                                        .withStyle(ChatFormatting.GRAY)
+                                ),
+                            seedHover
+                        )
+                    )
                     return
                 }
             }
 
             PlayerRng.resetSilently()
-            Chat.sendError("commands.enchk.subcommand.crack.failed")
-            Chat.sendHelp("commands.enchk.subcommand.crack.failed.help")
+            Chat.sendError("enchk.commands.subcommand.crack.failed")
+            Chat.sendHelp("enchk.commands.subcommand.crack.failed.help")
         } finally {
             if (PlayerRng.state is PlayerCrackState.Cracking) {
                 PlayerRng.resetSilently()

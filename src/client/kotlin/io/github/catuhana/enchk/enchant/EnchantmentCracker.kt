@@ -32,7 +32,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.tags.EnchantmentTags
-import net.minecraft.util.Mth
 import net.minecraft.util.RandomSource
 import net.minecraft.world.inventory.EnchantmentMenu
 import net.minecraft.world.item.ItemStack
@@ -83,7 +82,7 @@ object EnchantmentCracker {
     private const val SLOT_COUNT = 3
     private const val MIN_LEVEL = 1
     private const val MAX_LEVEL = 30
-    private const val PROGRESS_BAR_WIDTH = 50
+    private const val PROGRESS_BAR_WIDTH = 20
     private const val XP_SEED_MASK = 0xFFFF
     private const val SEARCH_CHUNK_SIZE = 64
 
@@ -94,6 +93,9 @@ object EnchantmentCracker {
         private set
 
     var expectedBookshelves: Int? = null
+        private set
+
+    var expectedSlot: Int? = null
         private set
 
     private var waitingForDummyEnchant: CompletableDeferred<Unit>? = null
@@ -147,6 +149,7 @@ object EnchantmentCracker {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
             enchantingTablePos = null
             expectedBookshelves = null
+            expectedSlot = null
             clearAutoSample()
         }
 
@@ -160,6 +163,7 @@ object EnchantmentCracker {
     fun reset() {
         xpSeedState = XpSeedState.Uncracked
         expectedBookshelves = null
+        expectedSlot = null
         clearAutoSample()
     }
 
@@ -438,6 +442,7 @@ object EnchantmentCracker {
 
         clearAutoSample()
         expectedBookshelves = null
+        expectedSlot = null
         waitingForDummyEnchant?.complete(Unit)
     }
 
@@ -448,10 +453,11 @@ object EnchantmentCracker {
         val knownXpSeed = (xpSeedState as? XpSeedState.Cracked)?.xpSeed
 
         if (knownPlayerSeed == null && knownXpSeed == null) {
-            Chat.sendError(
-                Component.translatable("commands.enchk.subcommand.enchant.uncracked")
+            Chat.sendFeedback(
+                Component.translatable("enchk.commands.subcommand.enchant.uncracked")
+                    .withStyle(ChatFormatting.RED)
                     .append(" ")
-                    .append(Chat.commandButton("commands.enchk.button.crack", "/enchk crack"))
+                    .append(Chat.syncButton())
             )
             return false
         }
@@ -473,14 +479,15 @@ object EnchantmentCracker {
         val enchantmentRegistry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
 
         val startKey = if (simulate) {
-            "commands.enchk.subcommand.simulate.starting"
+            "enchk.commands.subcommand.simulate.starting"
         } else {
-            "commands.enchk.subcommand.enchant.starting"
+            "enchk.commands.subcommand.enchant.starting"
         }
         Chat.sendFeedback(
             Component.translatable(startKey)
+                .withStyle(ChatFormatting.GRAY)
                 .append(" ")
-                .append(Chat.commandButton("commands.enchk.button.cancel", "/enchk cancel"))
+                .append(Chat.cancelButton())
         )
 
         var unexpectedDuringRun: RngCallType? = null
@@ -501,13 +508,13 @@ object EnchantmentCracker {
                     val result = search(stack, filters, playerSeed, crackedXpSeed, enchantmentRegistry)
 
                     if (result == null) {
-                        Chat.sendError("commands.enchk.subcommand.enchant.failed")
+                        Chat.sendError("enchk.commands.subcommand.enchant.failed")
                         if (PlayerRng.state !is PlayerCrackState.Cracked) {
                             Chat.sendFeedback(
-                                Component.translatable("commands.enchk.subcommand.enchant.help.uncrackedPlayerSeed")
-                                    .withStyle(ChatFormatting.AQUA)
+                                Component.translatable("enchk.commands.subcommand.enchant.help.uncrackedPlayerSeed")
+                                    .withStyle(ChatFormatting.GRAY)
                                     .append(" ")
-                                    .append(Chat.commandButton("commands.enchk.button.crack", "/enchk crack"))
+                                    .append(Chat.syncButton())
                             )
                         }
                         return@launch
@@ -544,7 +551,13 @@ object EnchantmentCracker {
                                 ItemThrower.throwItems(
                                     count = throwsNeeded,
                                     waitForItems = true,
-                                    onThrown = { current, total -> showThrowProgress(current, total) }
+                                    onThrown = { current, total -> showThrowProgress(current, total) },
+                                    onWaitingForItems = {
+                                        Chat.setOverlay(
+                                            Component.translatable("enchk.enchant.waitingForItems")
+                                                .withStyle(ChatFormatting.YELLOW)
+                                        )
+                                    }
                                 )
                             } finally {
                                 isThrowingItems = false
@@ -561,7 +574,7 @@ object EnchantmentCracker {
 
                                 is ThrowOutcome.UnexpectedRng -> {
                                     Chat.sendError(
-                                        "commands.enchk.subcommand.enchant.unexpectedCall",
+                                        "enchk.commands.subcommand.enchant.unexpectedCall",
                                         outcome.callType.resetMessage
                                     )
                                     return@launch
@@ -574,7 +587,10 @@ object EnchantmentCracker {
                         val dummyDone = CompletableDeferred<Unit>()
                         waitingForDummyEnchant = dummyDone
                         try {
-                            Chat.sendFeedback("enchk.enchant.insn.dummy")
+                            Chat.sendFeedback(
+                                Component.translatable("enchk.enchant.insn.dummy")
+                                    .withStyle(ChatFormatting.YELLOW)
+                            )
                             dummyDone.await()
                         } finally {
                             if (waitingForDummyEnchant === dummyDone) {
@@ -584,12 +600,26 @@ object EnchantmentCracker {
                     }
 
                     if (xpSeedState is XpSeedState.Cracked) {
+                        val bookshelvesText = Component.translatable(
+                            "enchk.enchant.match.bookshelves",
+                            result.bookshelves
+                        ).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+                        val slotText = Component.translatable(
+                            "enchk.enchant.match.slot",
+                            result.slot + 1
+                        ).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+
                         Chat.sendFeedback(
-                            Component.translatable("enchk.enchant.insn.ready").withStyle(ChatFormatting.BOLD)
+                            Component.translatable("enchk.enchant.insn.ready")
+                                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)
+                                .append(" ")
+                                .append(
+                                    Component.translatable("enchk.enchant.insn.ready.detail", bookshelvesText, slotText)
+                                        .withStyle(ChatFormatting.WHITE)
+                                )
                         )
-                        Chat.sendFeedback("enchk.enchant.insn.bookshelves", result.bookshelves)
-                        Chat.sendFeedback("enchk.enchant.insn.slot", result.slot + 1)
                         expectedBookshelves = result.bookshelves
+                        expectedSlot = result.slot
                     }
                 }
 
@@ -602,7 +632,7 @@ object EnchantmentCracker {
         }
 
         unexpectedDuringRun?.let { callType ->
-            Chat.sendError("commands.enchk.subcommand.enchant.unexpectedCall", callType.resetMessage)
+            Chat.sendError("enchk.commands.subcommand.enchant.unexpectedCall", callType.resetMessage)
         }
     }
 
@@ -715,35 +745,68 @@ object EnchantmentCracker {
     }
 
     private fun reportResult(result: ManipulateResult, enchantmentRegistry: Registry<Enchantment>) {
+        val sep = Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY)
+        val message = Component.translatable("enchk.enchant.match.header")
+            .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+            .append(sep)
+
         if (result.itemThrows == ManipulateResult.NO_DUMMY) {
-            Chat.sendFeedback("enchk.enchant.insn.itemThrows.noDummy")
+            message.append(
+                Component.translatable("enchk.enchant.match.noDummy").withStyle(ChatFormatting.GREEN)
+            )
         } else {
-            val seconds = result.itemThrows / 20.0f
-            Chat.sendFeedback("enchk.enchant.insn.itemThrows", result.itemThrows, seconds)
+            val seconds = "%.1f".format(result.itemThrows / 20.0)
+            message.append(
+                Component.translatable("enchk.enchant.match.throws", result.itemThrows)
+                    .withStyle(ChatFormatting.WHITE)
+            ).append(
+                Component.translatable("enchk.enchant.match.throwsTime", seconds)
+                    .withStyle(ChatFormatting.GRAY)
+            )
         }
-        Chat.sendFeedback("enchk.enchant.insn.bookshelves", result.bookshelves)
-        Chat.sendFeedback("enchk.enchant.insn.slot", result.slot + 1)
-        Chat.sendFeedback("enchk.enchant.insn.enchantments")
+
+        message.append(sep)
+            .append(
+                Component.translatable("enchk.enchant.match.bookshelves", result.bookshelves)
+                    .withStyle(ChatFormatting.WHITE)
+            )
+            .append(sep)
+            .append(
+                Component.translatable("enchk.enchant.match.slot", result.slot + 1)
+                    .withStyle(ChatFormatting.WHITE)
+            )
 
         val sorted = ArrayList(result.enchantments)
         sortIntoTooltipOrder(enchantmentRegistry, sorted)
         for (ench in sorted) {
-            Chat.sendFeedback(Component.literal("- ").append(Enchantment.getFullname(ench.enchantment(), ench.level)))
+            message.append("\n")
+                .append(Component.literal("  - ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(formatEnchantment(ench))
+        }
+
+        Chat.sendFeedback(message)
+    }
+
+    internal fun formatEnchantment(ench: EnchantmentInstance): Component {
+        val base = Enchantment.getFullname(ench.enchantment(), ench.level)
+        return if (ench.enchantment().`is`(EnchantmentTags.CURSE)) {
+            base
+        } else {
+            base.copy().withStyle(ChatFormatting.WHITE)
         }
     }
 
     private fun showThrowProgress(current: Int, total: Int) {
-        val colour = Mth.hsvToRgb(current / (total * 3.0f), 1.0f, 1.0f)
         val percent = (100.0 * current / total).roundToInt()
         val filled = (PROGRESS_BAR_WIDTH.toDouble() * current / total).roundToInt()
         val unfilled = PROGRESS_BAR_WIDTH - filled
 
-        val bar = Component.empty()
-            .append(Component.literal("[").withColor(0xAAAAAA))
-            .append(Component.literal("~$percent%").withColor(colour))
-            .append(Component.literal("] ").withColor(0xAAAAAA))
-            .append(Component.literal("|".repeat(filled)).withColor(colour))
-            .append(Component.literal("|".repeat(unfilled)).withColor(0xAAAAAA))
+        val bar = Component.translatable("enchk.enchant.throwing").withStyle(ChatFormatting.GRAY)
+            .append(Component.literal("$current/$total ").withStyle(ChatFormatting.WHITE))
+            .append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
+            .append(Component.literal("|".repeat(filled)).withStyle(ChatFormatting.LIGHT_PURPLE))
+            .append(Component.literal(".".repeat(unfilled)).withStyle(ChatFormatting.DARK_GRAY))
+            .append(Component.literal("] ($percent%)").withStyle(ChatFormatting.GRAY))
 
         Chat.setOverlay(bar)
     }
