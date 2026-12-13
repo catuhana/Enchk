@@ -1,6 +1,6 @@
 package io.github.catuhana.enchk.mixin.rngevents;
 
-import io.github.catuhana.enchk.features.PlayerRandCracker;
+import io.github.catuhana.enchk.rng.PlayerRng;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
@@ -15,7 +15,7 @@ public abstract class AnvilMenuMixin {
     @Inject(method = "onTake", at = @At("HEAD"))
     private void onAnvilUse(Player player, ItemStack carried, CallbackInfo ci) {
         if (player instanceof LocalPlayer && !player.getAbilities().instabuild) {
-            PlayerRandCracker.onAnvilUse();
+            PlayerRng.onAnvilUse();
         }
     }
 }

@@ -1,0 +1,119 @@
+package io.github.catuhana.enchk.rng
+
+import io.github.catuhana.enchk.async.EnchkActions
+import io.github.catuhana.enchk.features.CCrackRngGen
+import io.github.catuhana.enchk.util.Chat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import net.minecraft.client.Minecraft
+import net.minecraft.network.chat.Component
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+object SeedCracker {
+    const val NUM_THROWS = 10
+    private const val MAX_ATTEMPTS = 5
+    // Computed by brute-forcing all 48-bit seeds for item-drop horizontal velocity quantisation error.
+    const val MAX_ERROR = 0.00883889f
+
+    fun start(): Boolean {
+        ServerBrand.warnIfModded()
+        return EnchkActions.launch("crack") {
+            crack()
+        }
+    }
+
+    private suspend fun crack() {
+        Chat.sendFeedback(
+            Component.translatable("commands.enchk.subcommand.crack.starting")
+                .append(" ")
+                .append(Chat.commandButton("commands.enchk.button.cancel", "/enchk cancel"))
+        )
+
+        try {
+            for (attempt in 1..MAX_ATTEMPTS) {
+                Chat.setOverlay(
+                    Component.translatable("commands.enchk.subcommand.crack.attempt", attempt, MAX_ATTEMPTS),
+                    durationTicks = 100
+                )
+
+                val player = Minecraft.getInstance().player ?: return
+                player.snapTo(player.position(), player.yRot, 90f)
+                player.connection.send(
+                    ServerboundMovePlayerPacket.Rot(player.yRot, 90f, player.onGround(), player.horizontalCollision)
+                )
+
+                PlayerRng.beginCracking()
+
+                val nextFloats = FloatArray(NUM_THROWS)
+                var collected = 0
+
+                val outcome = ItemThrower.throwItems(
+                    count = NUM_THROWS,
+                    requireCrackedRng = false,
+                    onItemSpawn = { packet ->
+                        if (collected < NUM_THROWS) {
+                            val movement = packet.movement
+                            nextFloats[collected++] =
+                                sqrt(movement.x * movement.x + movement.z * movement.z).toFloat() * 50f
+                        }
+                    }
+                )
+
+                when (outcome) {
+                    is ThrowOutcome.Failed -> {
+                        PlayerRng.resetSilently()
+                        return
+                    }
+
+                    is ThrowOutcome.UnexpectedRng -> {
+                        Chat.sendError(
+                            "commands.enchk.subcommand.crack.unexpectedCall",
+                            outcome.callType.resetMessage
+                        )
+                        return
+                    }
+
+                    ThrowOutcome.Success -> Unit
+                }
+
+                val seeds = withContext(Dispatchers.Default) {
+                    CCrackRngGen.getSeeds(
+                        max(0f, nextFloats[0] - MAX_ERROR), min(1f, nextFloats[0] + MAX_ERROR),
+                        max(0f, nextFloats[1] - MAX_ERROR), min(1f, nextFloats[1] + MAX_ERROR),
+                        max(0f, nextFloats[2] - MAX_ERROR), min(1f, nextFloats[2] + MAX_ERROR),
+                        max(0f, nextFloats[3] - MAX_ERROR), min(1f, nextFloats[3] + MAX_ERROR),
+                        max(0f, nextFloats[4] - MAX_ERROR), min(1f, nextFloats[4] + MAX_ERROR),
+                        max(0f, nextFloats[5] - MAX_ERROR), min(1f, nextFloats[5] + MAX_ERROR),
+                        max(0f, nextFloats[6] - MAX_ERROR), min(1f, nextFloats[6] + MAX_ERROR),
+                        max(0f, nextFloats[7] - MAX_ERROR), min(1f, nextFloats[7] + MAX_ERROR),
+                        max(0f, nextFloats[8] - MAX_ERROR), min(1f, nextFloats[8] + MAX_ERROR),
+                        max(0f, nextFloats[9] - MAX_ERROR), min(1f, nextFloats[9] + MAX_ERROR)
+                    ).toArray()
+                }
+
+                // Abort cleanly if an unexpected RNG call occurred while solving off-thread.
+                if (PlayerRng.state !is PlayerCrackState.Cracking) {
+                    return
+                }
+
+                if (seeds.size == 1) {
+                    val seed = seeds[0]
+                    PlayerRng.setCracked(seed)
+                    Chat.sendFeedback("commands.enchk.subcommand.crack.success", seed.toString(16))
+                    return
+                }
+            }
+
+            PlayerRng.resetSilently()
+            Chat.sendError("commands.enchk.subcommand.crack.failed")
+            Chat.sendHelp("commands.enchk.subcommand.crack.failed.help")
+        } finally {
+            if (PlayerRng.state is PlayerCrackState.Cracking) {
+                PlayerRng.resetSilently()
+            }
+        }
+    }
+}

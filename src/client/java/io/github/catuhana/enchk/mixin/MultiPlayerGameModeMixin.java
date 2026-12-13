@@ -1,7 +1,7 @@
 package io.github.catuhana.enchk.mixin;
 
 import io.github.catuhana.enchk.features.EnchantmentCracker;
-import io.github.catuhana.enchk.features.PlayerRandCracker;
+import io.github.catuhana.enchk.rng.PlayerRng;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -38,12 +38,12 @@ public abstract class MultiPlayerGameModeMixin {
         if (this.minecraft.player != null
                 && this.minecraft.player.containerMenu instanceof EnchantmentMenu menu
                 && menu.containerId == containerId) {
-            PlayerRandCracker.onEnchantedItem();
+            PlayerRng.onEnchantedItem();
         }
     }
 
     @Inject(method = "dropItem", at = @At("HEAD"))
     private void onDrop(CallbackInfo ci) {
-        PlayerRandCracker.onDropItem();
+        PlayerRng.onDropItem();
     }
 }

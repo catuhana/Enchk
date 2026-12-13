@@ -5,7 +5,7 @@ import com.seedfinding.latticg.reversal.Program;
 import com.seedfinding.latticg.reversal.ProgramBuilder;
 import com.seedfinding.latticg.reversal.calltype.java.JavaCalls;
 import com.seedfinding.latticg.util.LCG;
-import io.github.catuhana.enchk.features.CCrackRng;
+import io.github.catuhana.enchk.rng.SeedCracker;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,10 +24,10 @@ public class CodeGenerator {
 
     private static void genLattiCG(Path destDir) throws IOException {
         ProgramBuilder program = Program.builder(LCG.JAVA);
-        program.skip(-CCrackRng.NUM_THROWS * 4);
-        for (int i = 0; i < CCrackRng.NUM_THROWS; i++) {
+        program.skip(-SeedCracker.NUM_THROWS * 4);
+        for (int i = 0; i < SeedCracker.NUM_THROWS; i++) {
             program.skip(1);
-            program.add(JavaCalls.nextFloat().ranged(CCrackRng.MAX_ERROR * 2));
+            program.add(JavaCalls.nextFloat().ranged(SeedCracker.MAX_ERROR * 2));
             program.skip(2);
         }
 

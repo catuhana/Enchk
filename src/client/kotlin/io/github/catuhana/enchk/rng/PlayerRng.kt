@@ -1,0 +1,399 @@
+package io.github.catuhana.enchk.rng
+
+import com.demonwav.mcdev.annotations.Translatable
+import io.github.catuhana.enchk.interfaces.ICreativeSlot
+import io.github.catuhana.enchk.util.Chat
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
+import net.minecraft.client.player.LocalPlayer
+import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.Registries
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceKey
+import net.minecraft.tags.BlockTags
+import net.minecraft.util.Prediction
+import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.ExperienceOrb
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.inventory.ContainerInput
+import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.ItemUseAnimation
+import net.minecraft.world.item.component.Consumable
+import net.minecraft.world.item.enchantment.Enchantment
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents
+import net.minecraft.world.item.enchantment.EnchantmentHelper
+import net.minecraft.world.item.enchantment.Enchantments
+import net.minecraft.world.level.block.Blocks
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.min
+
+sealed interface PlayerCrackState {
+    val translationKey: String
+    val knowsSeed: Boolean get() = false
+
+    data object Uncracked : PlayerCrackState {
+        override val translationKey = "enchk.rng.state.uncracked"
+    }
+
+    data object Cracking : PlayerCrackState {
+        override val translationKey = "enchk.rng.state.cracking"
+    }
+
+    data object EnchCracking1 : PlayerCrackState {
+        override val translationKey = "enchk.rng.state.ench_cracking_1"
+    }
+
+    data class HalfCracked(val firstXpSeed: Int) : PlayerCrackState {
+        override val translationKey = "enchk.rng.state.half_cracked"
+    }
+
+    data class EnchCracking2(val firstXpSeed: Int) : PlayerCrackState {
+        override val translationKey = "enchk.rng.state.ench_cracking_2"
+    }
+
+    data class Cracked(val seed: Long) : PlayerCrackState {
+        override val translationKey = "enchk.rng.state.cracked"
+        override val knowsSeed = true
+    }
+}
+
+enum class RngCallType(@Translatable(prefix = "enchk.rng.reset.") key: String) {
+    AMETHYST_CHIME("amethystChime"),
+    ANVIL("anvil"),
+    CONSUME("consume"),
+    CROSSBOW("crossbow"),
+    DESYNC("desync"),
+    DRINK("drink"),
+    DROP_ITEM("dropItem"),
+    ENCHANTING("enchanting"),
+    ENTER_WATER("enterWater"),
+    ENTITY_CRAMMING("entityCramming"),
+    EQUIP_ITEM("equipItem"),
+    FALL_FLYING("fallFlying"),
+    FIRE_EXTINGUISH("fireExtinguish"),
+    FOOD("food"),
+    FROST_WALKER("frostWalker"),
+    GIVE("give"),
+    MENDING("mending"),
+    PLAYER_HURT("playerHurt"),
+    RECREATED("recreated"),
+    SHOULDER_PARROT("shoulderParrot"),
+    SOUL_SPEED("soulSpeed"),
+    SPRINT("sprint"),
+    SWIM("swim"),
+    XP("xp");
+
+    val resetMessage: Component = Component.translatable("enchk.rng.reset.$key")
+}
+
+class RngCallEvent(val type: RngCallType, var maintained: Boolean) {
+    var maintainedEvenIfUnknown: Boolean = false
+}
+
+fun interface RngCallListener {
+    fun onRngCall(event: RngCallEvent)
+}
+
+object PlayerRng {
+    const val MULTIPLIER: Long = 0x5DEECE66DL
+    const val ADDEND: Long = 0xBL
+    const val MASK: Long = (1L shl 48) - 1
+
+    private const val INV_MULTIPLIER_4: Long = 0xDBA6ED0471F1L
+    private const val INV_ADDEND_4: Long = 0x25493D2C3B3CL
+
+    private val listeners = CopyOnWriteArrayList<RngCallListener>()
+
+    var state: PlayerCrackState = PlayerCrackState.Uncracked
+        private set
+
+    val currentSeed: Long?
+        get() = (state as? PlayerCrackState.Cracked)?.seed
+
+    sealed interface ThrowResult {
+        data object Success : ThrowResult
+
+        sealed interface Failure : ThrowResult {
+            fun sendError()
+        }
+
+        data object NotEnoughItems : Failure {
+            override fun sendError() {
+                Chat.sendError("enchk.rng.throw.notEnoughItems")
+                Chat.sendHelp("enchk.rng.throw.notEnoughItems.help")
+            }
+        }
+
+        data object Throttled : Failure {
+            override fun sendError() {
+                Chat.sendError("enchk.rng.throw.throttled")
+                Chat.sendHelp("enchk.rng.throw.throttled.help")
+            }
+        }
+    }
+
+    internal fun registerEvents() {
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
+            reset(RngCallType.RECREATED)
+        }
+
+        ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
+            resetSilently()
+        }
+
+        ClientTickEvents.END_CLIENT_TICK.register { client ->
+            val player = client.player ?: return@register
+            if (player.shoulderParrotLeft.isPresent || player.shoulderParrotRight.isPresent) {
+                reset(RngCallType.SHOULDER_PARROT)
+            }
+        }
+
+        ClientEntityEvents.ENTITY_UNLOAD.register { entity, _ ->
+            if (entity !is ExperienceOrb) return@register
+            val player = Minecraft.getInstance().player ?: return@register
+
+            if (player.boundingBox.inflate(1.25, 0.75, 1.25).intersects(entity.boundingBox)) {
+                onXpOrb()
+                for (slot in EquipmentSlot.VALUES) {
+                    val stack = player.getItemBySlot(slot)
+                    if (EnchantmentHelper.has(stack, EnchantmentEffectComponents.REPAIR_WITH_XP) && stack.isDamaged) {
+                        reset(RngCallType.MENDING)
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    fun addListener(listener: RngCallListener): () -> Unit {
+        listeners.add(listener)
+        return { listeners.remove(listener) }
+    }
+
+    fun beginCracking() {
+        state = PlayerCrackState.Cracking
+    }
+
+    fun setCracked(seed: Long) {
+        state = PlayerCrackState.Cracked(seed and MASK)
+    }
+
+    fun updateState(newState: PlayerCrackState) {
+        state = newState
+    }
+
+    fun resetSilently() {
+        state = PlayerCrackState.Uncracked
+    }
+
+    fun peekNextInt(seed: Long): Int =
+        (((seed * MULTIPLIER + ADDEND) and MASK) ushr 16).toInt()
+
+    fun unthrowItem() {
+        val cracked = state as? PlayerCrackState.Cracked ?: return
+        state = PlayerCrackState.Cracked((cracked.seed * INV_MULTIPLIER_4 + INV_ADDEND_4) and MASK)
+    }
+
+    // ===== Mixin Hooks =====
+
+    @JvmStatic
+    fun reset(reason: RngCallType) {
+        resetInternal(reason, notifyListeners = true)
+    }
+
+    @JvmStatic
+    fun onDropItem() {
+        maintainOrReset(RngCallType.DROP_ITEM, calls = 4)
+    }
+
+    @JvmStatic
+    fun onConsume(particleCount: Int, remainingTicks: Int, consumable: Consumable) {
+        val callType = when (consumable.animation()) {
+            ItemUseAnimation.EAT -> RngCallType.FOOD
+            ItemUseAnimation.DRINK -> RngCallType.DRINK
+            else -> RngCallType.CONSUME
+        }
+
+        val event = RngCallEvent(callType, maintained = state.knowsSeed)
+        notifyListeners(event)
+
+        val current = state
+        when {
+            event.maintained && current is PlayerCrackState.Cracked -> {
+                if (remainingTicks < 0 && particleCount != 16) {
+                    // Already accounted for server-side eating ticks; lag can extend client eating beyond 24 ticks.
+                    return
+                }
+                val calls = 3 + if (consumable.hasConsumeParticles()) particleCount * 3 else 0
+                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls))
+            }
+            event.maintainedEvenIfUnknown -> Unit
+            else -> resetInternal(callType, notifyListeners = false)
+        }
+    }
+
+    @JvmStatic
+    fun onEquipItem() {
+        maintainOrReset(RngCallType.EQUIP_ITEM, calls = 2)
+    }
+
+    @JvmStatic
+    fun onAnvilUse() {
+        maintainOrReset(RngCallType.ANVIL, calls = 1)
+    }
+
+    @JvmStatic
+    fun onCrossbowUse() {
+        maintainOrReset(RngCallType.CROSSBOW, calls = 1)
+    }
+
+    @JvmStatic
+    fun onXpOrb() {
+        reset(RngCallType.XP)
+    }
+
+    @JvmStatic
+    fun onEnchantedItem() {
+        maintainOrReset(RngCallType.ENCHANTING, calls = 1)
+    }
+
+    @JvmStatic
+    fun onMovementTick(player: LocalPlayer, lastBlockPos: BlockPos?): BlockPos {
+        val level = player.level()
+        if (player.enchantmentLevel(Enchantments.SOUL_SPEED) > 0
+            && level.getBlockState(player.blockPosBelowThatAffectsMyMovement).`is`(BlockTags.SOUL_SPEED_BLOCKS)
+        ) {
+            reset(RngCallType.SOUL_SPEED)
+        }
+
+        val currentPos = player.blockPosition()
+        val frostWalkerLevel = player.enchantmentLevel(Enchantments.FROST_WALKER)
+        if (frostWalkerLevel > 0 && player.onGround() && currentPos != lastBlockPos) {
+            val radius = min(16, 2 + frostWalkerLevel)
+            for (pos in BlockPos.betweenClosed(
+                currentPos.offset(-radius, -1, -radius),
+                currentPos.offset(radius, -1, radius)
+            )) {
+                if (level.getBlockState(pos).`is`(Blocks.WATER)) {
+                    reset(RngCallType.FROST_WALKER)
+                    break
+                }
+            }
+        }
+
+        return currentPos
+    }
+
+    // ===== Item Throwing =====
+
+    fun throwItem(): ThrowResult {
+        val mc = Minecraft.getInstance()
+        val player = mc.player ?: return ThrowResult.NotEnoughItems
+        val gameMode = mc.gameMode ?: return ThrowResult.NotEnoughItems
+
+        val isInContainer = mc.gui.screen() is AbstractContainerScreen<*>
+            && mc.gui.screen() !is CreativeModeInventoryScreen
+        if (player.hasInfiniteMaterials() && !isInContainer) {
+            if (!player.canDropItems()) {
+                return ThrowResult.Throttled
+            }
+            val stackToDrop = ItemStack(Items.COBBLESTONE)
+            player.drop(stackToDrop, true, Prediction.PREDICTED)
+            gameMode.handleCreativeModeItemDrop(stackToDrop)
+            return ThrowResult.Success
+        }
+
+        val slot = findBestThrowSlot(player, player.containerMenu.slots) ?: return ThrowResult.NotEnoughItems
+        gameMode.handleContainerInput(
+            player.containerMenu.containerId,
+            slot.index,
+            0,
+            ContainerInput.THROW,
+            player
+        )
+        return ThrowResult.Success
+    }
+
+    private fun findBestThrowSlot(player: LocalPlayer, slots: List<Slot>): Slot? {
+        val eligible = slots.filter { slot ->
+            slot.hasItem()
+                && slot !is ICreativeSlot
+                && slot.allowModification(player)
+                && !EnchantmentHelper.has(slot.item, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)
+                && slot.item.item != Items.CHORUS_FRUIT
+        }
+        if (eligible.isEmpty()) return null
+
+        val countsByItem = mutableMapOf<Item, Int>()
+        for (slot in eligible) {
+            val item = slot.item.item
+            countsByItem[item] = (countsByItem[item] ?: 0) + slot.item.count
+        }
+
+        val preferredItem = countsByItem.entries.maxWith(
+            compareBy<Map.Entry<Item, Int>> { it.key.defaultMaxStackSize }.thenBy { it.value }
+        ).key
+
+        return eligible.first { it.item.item == preferredItem }
+    }
+
+    // ===== Internals =====
+
+    private fun maintainOrReset(callType: RngCallType, calls: Int) {
+        val event = RngCallEvent(callType, maintained = state.knowsSeed)
+        notifyListeners(event)
+
+        val current = state
+        when {
+            event.maintained && current is PlayerCrackState.Cracked -> {
+                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls))
+            }
+            event.maintainedEvenIfUnknown -> Unit
+            else -> resetInternal(callType, notifyListeners = false)
+        }
+    }
+
+    private fun resetInternal(reason: RngCallType, notifyListeners: Boolean) {
+        if (notifyListeners) {
+            notifyListeners(RngCallEvent(reason, maintained = false))
+        }
+        if (state !is PlayerCrackState.Uncracked) {
+            Chat.sendError("enchk.rng.reset", reason.resetMessage)
+            state = PlayerCrackState.Uncracked
+        }
+    }
+
+    private fun notifyListeners(event: RngCallEvent) {
+        for (listener in listeners) {
+            listener.onRngCall(event)
+        }
+    }
+
+    private fun advanceSeed(seed: Long, calls: Int): Long {
+        var current = seed
+        repeat(calls) {
+            current = (current * MULTIPLIER + ADDEND) and MASK
+        }
+        return current
+    }
+
+    private fun LivingEntity.enchantmentLevel(key: ResourceKey<Enchantment>): Int {
+        val holder = registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key).orElse(null) ?: return 0
+        var maxLevel = 0
+        for (slot in EquipmentSlot.VALUES) {
+            val level = getItemBySlot(slot).enchantments.getLevel(holder)
+            if (level > maxLevel) {
+                maxLevel = level
+            }
+        }
+        return maxLevel
+    }
+}

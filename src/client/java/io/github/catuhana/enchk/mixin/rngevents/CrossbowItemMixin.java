@@ -1,7 +1,7 @@
 package io.github.catuhana.enchk.mixin.rngevents;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import io.github.catuhana.enchk.features.PlayerRandCracker;
+import io.github.catuhana.enchk.rng.PlayerRng;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,7 +14,7 @@ public abstract class CrossbowItemMixin {
     @Inject(method = "performShooting", at = @At("HEAD"))
     private void onPerformShooting(CallbackInfo ci, @Local(argsOnly = true, name = "level") Level level) {
         if (level.isClientSide()) {
-            PlayerRandCracker.onCrossbowUse();
+            PlayerRng.onCrossbowUse();
         }
     }
 }

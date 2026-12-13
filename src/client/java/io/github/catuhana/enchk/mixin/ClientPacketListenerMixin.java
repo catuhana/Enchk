@@ -1,31 +1,22 @@
 package io.github.catuhana.enchk.mixin;
 
 import com.mojang.brigadier.StringReader;
-import io.github.catuhana.enchk.event.MoreClientEntityEvents;
-import io.github.catuhana.enchk.features.PlayerRandCracker;
-import io.github.catuhana.enchk.interfaces.IClientPacketListener;
-import io.github.catuhana.enchk.util.RoundTripFence;
+import io.github.catuhana.enchk.async.ServerRoundTrip;
+import io.github.catuhana.enchk.rng.ItemThrower;
+import io.github.catuhana.enchk.rng.PlayerRng;
+import io.github.catuhana.enchk.rng.RngCallType;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
-public abstract class ClientPacketListenerMixin implements IClientPacketListener {
-    @Unique
-    private final RoundTripFence enchk_roundTripFence = new RoundTripFence((ClientPacketListener) (Object) this);
-
-    @Override
-    public RoundTripFence enchk_getRoundTripFence() {
-        return this.enchk_roundTripFence;
-    }
-
+public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleAddEntity", at = @At("TAIL"))
     private void onHandleAddEntity(ClientboundAddEntityPacket packet, CallbackInfo ci) {
-        MoreClientEntityEvents.POST_ADD.invoker().onAddEntity(packet);
+        ItemThrower.onAddEntity(packet);
     }
 
     @Inject(method = "sendCommand", at = @At("HEAD"))
@@ -33,7 +24,7 @@ public abstract class ClientPacketListenerMixin implements IClientPacketListener
         StringReader reader = new StringReader(command);
         String commandName = reader.canRead() ? reader.readUnquotedString() : "";
         if ("give".equals(commandName)) {
-            PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.GIVE);
+            PlayerRng.reset(RngCallType.GIVE);
         }
     }
 
@@ -46,6 +37,6 @@ public abstract class ClientPacketListenerMixin implements IClientPacketListener
             )
     )
     private void onAwardStats(CallbackInfo ci) {
-        this.enchk_roundTripFence.onReceiveStats();
+        ServerRoundTrip.onReceiveStats();
     }
 }

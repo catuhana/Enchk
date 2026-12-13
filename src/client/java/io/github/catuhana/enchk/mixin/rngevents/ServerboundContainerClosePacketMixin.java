@@ -1,7 +1,7 @@
 package io.github.catuhana.enchk.mixin.rngevents;
 
 import com.google.common.collect.Iterables;
-import io.github.catuhana.enchk.features.PlayerRandCracker;
+import io.github.catuhana.enchk.rng.PlayerRng;
 import io.github.catuhana.enchk.interfaces.IDroppableInventoryContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,7 +32,7 @@ public abstract class ServerboundContainerClosePacketMixin {
         AbstractContainerMenu menu = player.containerMenu;
 
         if (!menu.getCarried().isEmpty()) {
-            PlayerRandCracker.onDropItem();
+            PlayerRng.onDropItem();
         }
 
         if (menu instanceof IDroppableInventoryContainer droppable) {
@@ -53,7 +53,7 @@ public abstract class ServerboundContainerClosePacketMixin {
                     }
                 }
                 if (stackSize > 0) {
-                    PlayerRandCracker.onDropItem();
+                    PlayerRng.onDropItem();
                 }
             }
         }
@@ -61,7 +61,7 @@ public abstract class ServerboundContainerClosePacketMixin {
         if (menu instanceof BeaconMenu) {
             Slot paymentSlot = menu.getSlot(0);
             if (paymentSlot.getItem().getCount() > paymentSlot.getMaxStackSize()) {
-                PlayerRandCracker.onDropItem();
+                PlayerRng.onDropItem();
             }
         }
     }
