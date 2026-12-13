@@ -15,7 +15,6 @@
     "commands.enchant.EnchantmentMenuMixin",
     "commands.enchant.EnchantmentScreenMixin",
     "events.ConnectionMixin",
-    "events.MinecraftMixin",
     "rngevents.AnvilMenuMixin",
     "rngevents.ConsumableMixin",
     "rngevents.CrossbowItemMixin",

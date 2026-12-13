@@ -23,8 +23,7 @@
     "java": ">=${java_version}",
     "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
-    "fabric-language-kotlin": ">=${fabric_kotlin_version}",
-    "betterconfig": "*"
+    "fabric-language-kotlin": ">=${fabric_kotlin_version}"
   },
   "mixins": [
     {

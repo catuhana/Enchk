@@ -1,6 +1,6 @@
 package io.github.catuhana.enchk.mixin;
 
-import io.github.catuhana.enchk.features.EnchantmentCracker;
+import io.github.catuhana.enchk.enchant.EnchantmentCracker;
 import io.github.catuhana.enchk.rng.PlayerRng;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -29,7 +29,7 @@ public abstract class MultiPlayerGameModeMixin {
     private void onRightClickBlock(LocalPlayer player, InteractionHand hand, BlockHitResult blockHit, CallbackInfoReturnable<InteractionResult> ci) {
         BlockPos pos = blockHit.getBlockPos();
         if (player.level().getBlockState(pos).is(Blocks.ENCHANTING_TABLE)) {
-            EnchantmentCracker.enchantingTablePos = pos;
+            EnchantmentCracker.onOpenEnchantingTable(pos);
         }
     }
 

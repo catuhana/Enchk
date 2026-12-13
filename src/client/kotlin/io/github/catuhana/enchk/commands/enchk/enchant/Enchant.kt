@@ -2,8 +2,8 @@ package io.github.catuhana.enchk.commands.enchk.enchant
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
-import io.github.catuhana.enchk.Enchk.Logger
 import io.github.catuhana.enchk.commands.Command
+import io.github.catuhana.enchk.enchant.EnchantmentCracker
 import io.github.catuhana.enchk.util.keyOrThrow
 import io.github.catuhana.enchk.util.toStack
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands
@@ -17,33 +17,48 @@ internal const val FILTERS_ARG = "filters"
 
 object Enchant : Command("enchant") {
     override fun LiteralArgumentBuilder<FabricClientCommandSource>.configure() {
-        then(
-            ClientCommands.argument(ITEM_ARG, EnchantableItemArgument)
-                .then(
-                    ClientCommands.literal("exact")
-                        .then(
-                            ClientCommands.argument(ENCHANTMENTS_ARG, ExactEnchantmentsArgument)
-                                .executes { execute(it, ENCHANTMENTS_ARG) }
-                        )
-                )
-                .then(
-                    ClientCommands.argument(FILTERS_ARG, EnchantmentClausesArgument)
-                        .executes { execute(it, FILTERS_ARG) }
-                )
-        )
+        configureEnchantArguments(simulate = false)
     }
+}
 
-    private fun execute(context: CommandContext<FabricClientCommandSource>, filtersArg: String): Int {
-        val item = context.getArgument(ITEM_ARG, ItemInput::class.java)
-        val filters = context.getArgument(filtersArg, EnchantmentFilters::class.java)
-        val enchantingTable = EnchantingTable.of(context.source.holderLookups())
+object Simulate : Command("simulate") {
+    override fun LiteralArgumentBuilder<FabricClientCommandSource>.configure() {
+        configureEnchantArguments(simulate = true)
+    }
+}
 
-        val stack = item.toStack()
+private fun LiteralArgumentBuilder<FabricClientCommandSource>.configureEnchantArguments(simulate: Boolean) {
+    then(
+        ClientCommands.argument(ITEM_ARG, EnchantableItemArgument)
+            .then(
+                ClientCommands.literal("exact")
+                    .then(
+                        ClientCommands.argument(ENCHANTMENTS_ARG, ExactEnchantmentsArgument)
+                            .executes { executeEnchant(it, ENCHANTMENTS_ARG, simulate) }
+                    )
+            )
+            .then(
+                ClientCommands.argument(FILTERS_ARG, EnchantmentClausesArgument)
+                    .executes { executeEnchant(it, FILTERS_ARG, simulate) }
+            )
+    )
+}
 
-        filters.validate(stack, item.item().keyOrThrow().identifier(), enchantingTable)
+private fun executeEnchant(
+    context: CommandContext<FabricClientCommandSource>,
+    filtersArg: String,
+    simulate: Boolean
+): Int {
+    val item = context.getArgument(ITEM_ARG, ItemInput::class.java)
+    val filters = context.getArgument(filtersArg, EnchantmentFilters::class.java)
+    val enchantingTable = EnchantingTable.of(context.source.holderLookups())
 
-        Logger.info("item={}, filters={}", item, filters)
+    val stack = item.toStack()
+    filters.validate(stack, item.item().keyOrThrow().identifier(), enchantingTable)
 
-        return BrigadierCommand.SINGLE_SUCCESS
+    return if (EnchantmentCracker.manipulate(stack, filters, simulate)) {
+        BrigadierCommand.SINGLE_SUCCESS
+    } else {
+        0
     }
 }

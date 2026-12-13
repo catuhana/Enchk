@@ -20,9 +20,7 @@ configurations.named("implementation") {
 }
 
 repositories {
-    maven("https://maven.seedfinding.com")
     maven("https://maven.latticg.com")
-    maven("https://maven.xpple.dev/maven2")
 }
 
 loom {
@@ -53,15 +51,7 @@ dependencies {
     implementation(libs.fabric.loader)
     implementation(libs.fabric.language.kotlin)
 
-    include(implementation(libs.betterconfig.fabric.get()) ?: return@dependencies)
-
-    listOf(
-        libs.mc.seed,
-
-        variantOf(libs.latticg) { classifier("rt") }
-    ).forEach {
-        add("includedLibrary", it)
-    }
+    add("includedLibrary", variantOf(libs.latticg) { classifier("rt") })
 
     listOf(
         libs.latticg,

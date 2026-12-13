@@ -5,6 +5,7 @@ import io.github.catuhana.enchk.async.EnchkActions
 import io.github.catuhana.enchk.async.ServerRoundTrip
 import io.github.catuhana.enchk.commands.enchk.Enchk
 import io.github.catuhana.enchk.commands.registerCommands
+import io.github.catuhana.enchk.enchant.EnchantmentCracker
 import io.github.catuhana.enchk.rng.PlayerRng
 import io.github.catuhana.enchk.rng.ServerBrand
 import net.fabricmc.api.ClientModInitializer
@@ -21,6 +22,7 @@ object Enchk : ClientModInitializer {
         EnchkActions.register()
         ServerRoundTrip.register()
         PlayerRng.registerEvents()
+        EnchantmentCracker.registerEvents()
         ServerBrand.registerEvents()
 
         registerCommands(Enchk)

@@ -194,6 +194,24 @@ object PlayerRng {
         state = PlayerCrackState.Uncracked
     }
 
+    fun advanceSeed(seed: Long, calls: Long): Long {
+        var curA = MULTIPLIER
+        var curC = ADDEND
+        var accA = 1L
+        var accC = 0L
+        var remaining = calls
+        while (remaining > 0L) {
+            if ((remaining and 1L) != 0L) {
+                accA = (accA * curA) and MASK
+                accC = (accC * curA + curC) and MASK
+            }
+            curC = (curC * (curA + 1L)) and MASK
+            curA = (curA * curA) and MASK
+            remaining = remaining ushr 1
+        }
+        return (seed * accA + accC) and MASK
+    }
+
     fun peekNextInt(seed: Long): Int =
         (((seed * MULTIPLIER + ADDEND) and MASK) ushr 16).toInt()
 
@@ -233,7 +251,7 @@ object PlayerRng {
                     return
                 }
                 val calls = 3 + if (consumable.hasConsumeParticles()) particleCount * 3 else 0
-                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls))
+                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
             }
             event.maintainedEvenIfUnknown -> Unit
             else -> resetInternal(callType, notifyListeners = false)
@@ -354,7 +372,7 @@ object PlayerRng {
         val current = state
         when {
             event.maintained && current is PlayerCrackState.Cracked -> {
-                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls))
+                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
             }
             event.maintainedEvenIfUnknown -> Unit
             else -> resetInternal(callType, notifyListeners = false)
@@ -375,14 +393,6 @@ object PlayerRng {
         for (listener in listeners) {
             listener.onRngCall(event)
         }
-    }
-
-    private fun advanceSeed(seed: Long, calls: Int): Long {
-        var current = seed
-        repeat(calls) {
-            current = (current * MULTIPLIER + ADDEND) and MASK
-        }
-        return current
     }
 
     private fun LivingEntity.enchantmentLevel(key: ResourceKey<Enchantment>): Int {

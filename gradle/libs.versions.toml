@@ -16,10 +16,6 @@ fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fab
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
 fabric-language-kotlin = { module = "net.fabricmc:fabric-language-kotlin", version.ref = "fabric-language-kotlin" }
 
-betterconfig-fabric = { module = "dev.xpple:betterconfig-fabric", version = "2.10.0" }
-
-mc_seed = { module = "com.seedfinding:mc_seed", version = "1.171.2" }
-
 mcdev_annotations = { module = "com.demonwav.mcdev:annotations", version = "2.1.0" }
 
 latticg = { module = "com.seedfinding:latticg", version = "1.07" }
