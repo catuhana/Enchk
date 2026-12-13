@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(CrossbowItem.class)
-public class CrossbowItemMixin {
+public abstract class CrossbowItemMixin {
     @Inject(method = "performShooting", at = @At("HEAD"))
     private void onPerformShooting(CallbackInfo ci, @Local(argsOnly = true, name = "level") Level level) {
         if (level.isClientSide()) {

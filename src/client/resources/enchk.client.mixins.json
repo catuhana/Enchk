@@ -9,35 +9,28 @@
     "requireAnnotations": true
   },
   "client": [
+    "ClientPacketListenerMixin",
+    "MultiPlayerGameModeMixin",
     "commands.enchant.AbstractContainerMenuMixin",
     "commands.enchant.EnchantmentMenuMixin",
     "commands.enchant.EnchantmentScreenMixin",
-    "commands.enchant.MultiPlayerGameModeMixin",
-    "commands.flag.ArgumentCommandNodeAccessor",
-    "commands.generic.ClientSuggestionsProviderMixin",
-    "commands.generic.CommandSuggestionsMixin",
-    "events.ClientPacketListenerMixin",
     "events.ConnectionMixin",
     "events.MinecraftMixin",
     "rngevents.AnvilMenuMixin",
     "rngevents.ClientLevelMixin",
-    "rngevents.ClientPacketListenerMixin",
     "rngevents.ConsumableMixin",
     "rngevents.CrossbowItemMixin",
     "rngevents.CustomCreativeSlotMixin",
     "rngevents.EntityMixin",
     "rngevents.LivingEntityMixin",
     "rngevents.LocalPlayerMixin",
-    "rngevents.MultiPlayerGameModeMixin",
     "rngevents.ServerboundContainerClosePacketMixin",
     "rngevents.droppableinventory.AbstractCraftingMenuMixin",
     "rngevents.droppableinventory.CartographyTableMenuMixin",
-    "rngevents.droppableinventory.EnchantmentMenuMixin",
     "rngevents.droppableinventory.GrindstoneMenuMixin",
     "rngevents.droppableinventory.ItemCombinerMenuMixin",
     "rngevents.droppableinventory.LoomMenuMixin",
     "rngevents.droppableinventory.MerchantMenuMixin",
-    "rngevents.droppableinventory.StonecutterMenuMixin",
-    "roundtripfence.ClientPacketListenerMixin"
+    "rngevents.droppableinventory.StonecutterMenuMixin"
   ]
 }

@@ -17,29 +17,32 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Arrays;
-
 @Mixin(ClientLevel.class)
-public class ClientLevelMixin {
+public abstract class ClientLevelMixin {
     @Inject(method = "removeEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onClientRemoval()V"))
-    private void onRemoveEntity(int id, Entity.RemovalReason reason, CallbackInfo ci, @Local Entity entity) {
+    private void onRemoveEntity(int id, Entity.RemovalReason reason, CallbackInfo ci, @Local(name = "entity") Entity entity) {
         if (!(entity instanceof ExperienceOrb)) {
             return;
         }
 
         LocalPlayer player = Minecraft.getInstance().player;
-        assert player != null;
+        if (player == null) {
+            return;
+        }
 
         if (player.getBoundingBox().inflate(1.25, 0.75, 1.25).intersects(entity.getBoundingBox())) {
             PlayerRandCracker.onXpOrb();
-            if (Arrays.stream(EquipmentSlot.values()).anyMatch(slot -> couldMendingRepair(player.getItemBySlot(slot)))) {
-                PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.MENDING);
+            for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+                if (enchk_couldMendingRepair(player.getItemBySlot(slot))) {
+                    PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.MENDING);
+                    break;
+                }
             }
         }
     }
 
     @Unique
-    private boolean couldMendingRepair(ItemStack stack) {
+    private static boolean enchk_couldMendingRepair(ItemStack stack) {
         return EnchantmentHelper.has(stack, EnchantmentEffectComponents.REPAIR_WITH_XP) && stack.isDamaged();
     }
 }

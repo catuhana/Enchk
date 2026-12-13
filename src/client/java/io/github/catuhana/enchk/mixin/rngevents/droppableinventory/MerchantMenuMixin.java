@@ -10,14 +10,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(MerchantMenu.class)
-public class MerchantMenuMixin implements IDroppableInventoryContainer {
-
+public abstract class MerchantMenuMixin implements IDroppableInventoryContainer {
     @Shadow
     @Final
     private MerchantContainer tradeContainer;
 
     @Override
-    public Container getDroppableInventory() {
-        return new SimpleContainer(tradeContainer.getItem(0), tradeContainer.getItem(1));
+    public Container enchk_getDroppableInventory() {
+        return new SimpleContainer(this.tradeContainer.getItem(0), this.tradeContainer.getItem(1));
     }
 }

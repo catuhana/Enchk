@@ -9,6 +9,7 @@ import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -19,17 +20,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.function.Consumer;
 
 @Mixin(Connection.class)
-public class ConnectionMixin {
+public abstract class ConnectionMixin {
     @Shadow
     private volatile @Nullable PacketListener packetListener;
 
     @Shadow
+    @Final
     private PacketFlow receiving;
 
     @Unique
-    private static void unpackBundle(Packet<?> packet, Consumer<Packet<?>> action) {
+    private static void enchk_unpackBundle(Packet<?> packet, Consumer<Packet<?>> action) {
         if (packet instanceof BundlePacket<?> bundle) {
-            bundle.subPackets().forEach(subPacket -> unpackBundle(subPacket, action));
+            bundle.subPackets().forEach(subPacket -> enchk_unpackBundle(subPacket, action));
         } else {
             action.accept(packet);
         }
@@ -38,7 +40,7 @@ public class ConnectionMixin {
     @Inject(method = "sendPacket", at = @At("HEAD"))
     private void onSendPacket(Packet<?> packet, @Nullable ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
         if (this.receiving == PacketFlow.CLIENTBOUND && this.packetListener instanceof ClientPacketListener connection) {
-            unpackBundle(packet, subPacket -> ClientConnectionEvents.SEND_PACKET.invoker().onSendPacket(connection, subPacket));
+            enchk_unpackBundle(packet, subPacket -> ClientConnectionEvents.SEND_PACKET.invoker().onSendPacket(connection, subPacket));
         }
     }
 }

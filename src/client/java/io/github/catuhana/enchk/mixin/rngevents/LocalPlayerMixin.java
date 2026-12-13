@@ -11,9 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
-public class LocalPlayerMixin extends AbstractClientPlayer {
-
-    public LocalPlayerMixin(ClientLevel level, GameProfile profile) {
+public abstract class LocalPlayerMixin extends AbstractClientPlayer {
+    protected LocalPlayerMixin(ClientLevel level, GameProfile profile) {
         super(level, profile);
     }
 

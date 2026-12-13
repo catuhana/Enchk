@@ -1,22 +1,12 @@
 package io.github.catuhana.enchk.command;
 
 import com.demonwav.mcdev.annotations.Translatable;
-import io.github.catuhana.enchk.interfaces.IClientSuggestionsProvider;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.network.chat.Component;
 
 public class ClientCommandHelper {
-    public static <T> T getFlag(FabricClientCommandSource source, Flag<T> flag) {
-        return ((IClientSuggestionsProvider) source).enchk_getFlag(flag);
-    }
-
-    public static <T> FabricClientCommandSource withFlag(FabricClientCommandSource source, Flag<T> flag, T value) {
-        return (FabricClientCommandSource) ((IClientSuggestionsProvider) source).enchk_withFlag(flag, value);
-    }
-
     public static void sendError(Component error) {
         sendFeedback(Component.literal("").append(error).withStyle(ChatFormatting.RED));
     }

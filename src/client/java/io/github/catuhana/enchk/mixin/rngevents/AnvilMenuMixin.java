@@ -11,13 +11,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AnvilMenu.class)
-public class AnvilMenuMixin {
-
+public abstract class AnvilMenuMixin {
     @Inject(method = "onTake", at = @At("HEAD"))
-    public void onAnvilUse(Player player, ItemStack stack, CallbackInfo ci) {
+    private void onAnvilUse(Player player, ItemStack carried, CallbackInfo ci) {
         if (player instanceof LocalPlayer && !player.getAbilities().instabuild) {
             PlayerRandCracker.onAnvilUse();
         }
     }
-
 }

@@ -14,21 +14,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
     @Unique
-    private boolean isLevelLoaded = false;
+    private boolean enchk_isLevelLoaded = false;
 
     @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;Z)V", at = @At("HEAD"))
-    public void onUpdateLevelInEngines(@Nullable ClientLevel level, boolean bl, CallbackInfo ci) {
-        if (isLevelLoaded) {
+    private void onUpdateLevelInEngines(@Nullable ClientLevel level, boolean stopSound, CallbackInfo ci) {
+        if (this.enchk_isLevelLoaded) {
             ClientLevelEvents.UNLOAD_LEVEL.invoker().onUnloadLevel(level == null);
         }
-        isLevelLoaded = level != null;
-        if (isLevelLoaded) {
+        this.enchk_isLevelLoaded = level != null;
+        if (this.enchk_isLevelLoaded) {
             ClientLevelEvents.LOAD_LEVEL.invoker().onLoadLevel(level);
         }
     }
 
     @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V", at = @At("RETURN"))
-    public void onDisconnect(CallbackInfo ci) {
+    private void onDisconnect(CallbackInfo ci) {
         ClientConnectionEvents.DISCONNECT.invoker().onDisconnect();
     }
 }

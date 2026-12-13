@@ -26,7 +26,6 @@ import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import java.util.ArrayList;
 import java.util.List;
 
-import static io.github.catuhana.enchk.command.ClientCommandHelper.getFlag;
 import static io.github.catuhana.enchk.command.ClientCommandHelper.sendHelp;
 import static io.github.catuhana.enchk.command.arguments.ItemAndEnchantmentsPredicateArgument.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
@@ -34,13 +33,10 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 
 public class CEnchantCommand {
 
-    private static final Flag<Boolean> FLAG_SIMULATE = Flag.ofFlag("simulate").build();
-
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext context) {
-        var cenchant = dispatcher.register(literal("cenchant")
-                                                   .then(argument("itemAndEnchantmentsPredicate", itemAndEnchantmentsPredicate().withEnchantmentPredicate(CEnchantCommand::enchantmentPredicate).constrainMaxLevel())
-                                                                 .executes(ctx -> cenchant(ctx.getSource(), getItemAndEnchantmentsPredicate(ctx, "itemAndEnchantmentsPredicate")))));
-        FLAG_SIMULATE.addToCommand(dispatcher, cenchant, ctx -> true);
+        dispatcher.register(literal("cenchant")
+                .then(argument("itemAndEnchantmentsPredicate", itemAndEnchantmentsPredicate().withEnchantmentPredicate(CEnchantCommand::enchantmentPredicate).constrainMaxLevel())
+                        .executes(ctx -> cenchant(ctx.getSource(), getItemAndEnchantmentsPredicate(ctx, "itemAndEnchantmentsPredicate")))));
     }
 
     private static boolean enchantmentPredicate(Item item, Holder<Enchantment> ench) {
@@ -59,7 +55,7 @@ public class CEnchantCommand {
             return Command.SINGLE_SUCCESS;
         }
 
-        boolean simulate = getFlag(source, FLAG_SIMULATE);
+        boolean simulate = false;
 
         String taskName = EnchantmentCracker.manipulateEnchantments(
                 itemAndEnchantmentsPredicate.item(),

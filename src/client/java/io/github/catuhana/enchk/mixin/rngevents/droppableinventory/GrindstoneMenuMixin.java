@@ -8,14 +8,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(GrindstoneMenu.class)
-public class GrindstoneMenuMixin implements IDroppableInventoryContainer {
-
+public abstract class GrindstoneMenuMixin implements IDroppableInventoryContainer {
     @Shadow
     @Final
-    Container repairSlots;
+    private Container repairSlots;
 
     @Override
-    public Container getDroppableInventory() {
-        return repairSlots;
+    public Container enchk_getDroppableInventory() {
+        return this.repairSlots;
     }
 }

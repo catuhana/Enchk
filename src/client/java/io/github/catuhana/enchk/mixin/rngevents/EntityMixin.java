@@ -10,30 +10,44 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Entity.class)
-public class EntityMixin {
+public abstract class EntityMixin {
     @Inject(method = "doWaterSplashEffect", at = @At("HEAD"))
-    public void onDoWaterSplashEffect(CallbackInfo ci) {
-        if (isThePlayer()) {
+    private void onDoWaterSplashEffect(CallbackInfo ci) {
+        if (this.enchk_isThePlayer()) {
             PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.ENTER_WATER);
+        }
+    }
+
+    @Inject(method = "playSwimSound", at = @At("HEAD"))
+    private void onPlaySwimSound(CallbackInfo ci) {
+        if (this.enchk_isThePlayer()) {
+            PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.SWIM);
         }
     }
 
     @Inject(method = "playAmethystStepSound", at = @At("HEAD"))
     private void onPlayAmethystStepSound(CallbackInfo ci) {
-        if (isThePlayer()) {
+        if (this.enchk_isThePlayer()) {
             PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.AMETHYST_CHIME);
         }
     }
 
     @Inject(method = "spawnSprintParticle", at = @At("HEAD"))
-    public void onSprinting(CallbackInfo ci) {
-        if (isThePlayer()) {
+    private void onSprinting(CallbackInfo ci) {
+        if (this.enchk_isThePlayer()) {
             PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.SPRINT);
         }
     }
 
+    @Inject(method = "playEntityOnFireExtinguishedSound", at = @At("HEAD"))
+    private void onFireExtinguished(CallbackInfo ci) {
+        if (this.enchk_isThePlayer()) {
+            PlayerRandCracker.resetCracker(PlayerRandCracker.RNGCallType.FIRE_EXTINGUISH);
+        }
+    }
+
     @Unique
-    private boolean isThePlayer() {
+    private boolean enchk_isThePlayer() {
         return (Object) this instanceof LocalPlayer;
     }
 }

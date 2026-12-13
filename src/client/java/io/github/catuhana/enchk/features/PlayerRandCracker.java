@@ -308,6 +308,7 @@ public class PlayerRandCracker {
         ENTITY_CRAMMING("entityCramming"),
         EQUIP_ITEM("equipItem"),
         FALL_FLYING("fallFlying"),
+        FIRE_EXTINGUISH("fireExtinguish"),
         FOOD("food"),
         FROST_WALKER("frostWalker"),
         GIVE("give"),

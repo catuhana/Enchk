@@ -2,20 +2,19 @@ package io.github.catuhana.enchk.mixin.rngevents.droppableinventory;
 
 import io.github.catuhana.enchk.interfaces.IDroppableInventoryContainer;
 import net.minecraft.world.Container;
-import net.minecraft.world.inventory.EnchantmentMenu;
+import net.minecraft.world.inventory.StonecutterMenu;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(EnchantmentMenu.class)
-public abstract class EnchantmentMenuMixin implements IDroppableInventoryContainer {
-
+@Mixin(StonecutterMenu.class)
+public abstract class StonecutterMenuMixin implements IDroppableInventoryContainer {
     @Shadow
     @Final
-    private Container enchantSlots;
+    public Container container;
 
     @Override
-    public Container getDroppableInventory() {
-        return enchantSlots;
+    public Container enchk_getDroppableInventory() {
+        return this.container;
     }
 }

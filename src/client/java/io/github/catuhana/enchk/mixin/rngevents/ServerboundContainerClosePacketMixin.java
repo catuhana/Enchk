@@ -20,12 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Arrays;
 
 @Mixin(ServerboundContainerClosePacket.class)
-public class ServerboundContainerClosePacketMixin {
-
+public abstract class ServerboundContainerClosePacketMixin {
     @Inject(method = "<init>(I)V", at = @At("RETURN"))
-    public void onCreate(int syncId, CallbackInfo ci) {
+    private void onCreate(int containerId, CallbackInfo ci) {
         LocalPlayer player = Minecraft.getInstance().player;
-        assert player != null;
+        if (player == null) {
+            return;
+        }
 
         Inventory playerInv = player.getInventory();
         AbstractContainerMenu menu = player.containerMenu;
@@ -34,10 +35,10 @@ public class ServerboundContainerClosePacketMixin {
             PlayerRandCracker.onDropItem();
         }
 
-        if (menu instanceof IDroppableInventoryContainer) {
+        if (menu instanceof IDroppableInventoryContainer droppable) {
             ItemStack[] itemStacks = Iterables.toArray(playerInv, ItemStack.class);
             int[] itemCounts = Arrays.stream(itemStacks).mapToInt(ItemStack::getCount).toArray();
-            Container toDrop = ((IDroppableInventoryContainer) menu).getDroppableInventory();
+            Container toDrop = droppable.enchk_getDroppableInventory();
             for (int fromSlot = 0; fromSlot < toDrop.getContainerSize(); fromSlot++) {
                 ItemStack stack = toDrop.getItem(fromSlot);
                 int stackSize = stack.getCount();
@@ -64,5 +65,4 @@ public class ServerboundContainerClosePacketMixin {
             }
         }
     }
-
 }

@@ -12,11 +12,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Consumable.class)
-public class ConsumableMixin {
+public abstract class ConsumableMixin {
     @Inject(method = "emitParticlesAndSounds", at = @At("HEAD"))
-    private void onEmitParticlesAndSounds(RandomSource rand, LivingEntity entity, ItemStack stack, int particleCount, CallbackInfo ci) {
-        if (entity == Minecraft.getInstance().player) {
-            PlayerRandCracker.onConsume(particleCount, entity.getUseItemRemainingTicks(), (Consumable) (Object) this);
+    private void onEmitParticlesAndSounds(RandomSource random, LivingEntity user, ItemStack itemStack, int particleCount, CallbackInfo ci) {
+        if (user == Minecraft.getInstance().player) {
+            PlayerRandCracker.onConsume(particleCount, user.getUseItemRemainingTicks(), (Consumable) (Object) this);
         }
     }
 }

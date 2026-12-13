@@ -27,8 +27,9 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
 
     @Inject(method = "init", at = @At("TAIL"))
     private void onInit(CallbackInfo ci) {
-        addRenderableWidget(Button.builder(Component.translatable("enchCrack.addInfo"), _ -> {
-            EnchantmentCracker.addEnchantmentSeedInfo(Minecraft.getInstance().level, this.menu);
-        }).pos(width - 150, 0).build());
+        addRenderableWidget(Button.builder(
+                Component.translatable("enchCrack.addInfo"),
+                _ -> EnchantmentCracker.addEnchantmentSeedInfo(Minecraft.getInstance().level, this.menu)
+        ).pos(width - 150, 0).build());
     }
 }

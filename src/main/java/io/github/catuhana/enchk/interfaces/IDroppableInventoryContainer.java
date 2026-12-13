@@ -4,6 +4,6 @@ import net.minecraft.world.Container;
 
 public interface IDroppableInventoryContainer {
 
-    Container getDroppableInventory();
+    Container enchk_getDroppableInventory();
 
 }

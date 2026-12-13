@@ -1,4 +1,4 @@
-package io.github.catuhana.enchk.mixin.commands.enchant;
+package io.github.catuhana.enchk.mixin;
 
 import io.github.catuhana.enchk.features.EnchantmentCracker;
 import io.github.catuhana.enchk.features.PlayerRandCracker;
@@ -20,15 +20,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(MultiPlayerGameMode.class)
-public class MultiPlayerGameModeMixin {
+public abstract class MultiPlayerGameModeMixin {
     @Shadow
     @Final
     private Minecraft minecraft;
 
     @Inject(method = "useItemOn", at = @At("HEAD"))
-    public void onRightClickBlock(LocalPlayer player, InteractionHand hand, BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> ci) {
-        BlockPos pos = hitResult.getBlockPos();
-        if (player.level().getBlockState(pos).getBlock() == Blocks.ENCHANTING_TABLE) {
+    private void onRightClickBlock(LocalPlayer player, InteractionHand hand, BlockHitResult blockHit, CallbackInfoReturnable<InteractionResult> ci) {
+        BlockPos pos = blockHit.getBlockPos();
+        if (player.level().getBlockState(pos).is(Blocks.ENCHANTING_TABLE)) {
             EnchantmentCracker.enchantingTablePos = pos;
         }
     }
@@ -40,5 +40,10 @@ public class MultiPlayerGameModeMixin {
                 && menu.containerId == containerId) {
             PlayerRandCracker.onEnchantedItem();
         }
+    }
+
+    @Inject(method = "dropItem", at = @At("HEAD"))
+    private void onDrop(CallbackInfo ci) {
+        PlayerRandCracker.onDropItem();
     }
 }
