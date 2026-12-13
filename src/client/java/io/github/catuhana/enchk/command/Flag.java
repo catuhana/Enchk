@@ -12,11 +12,9 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.catuhana.enchk.command.arguments.ExcludingArgument;
 import io.github.catuhana.enchk.mixin.commands.flag.ArgumentCommandNodeAccessor;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -53,11 +51,12 @@ public final class Flag<T> {
 
     @SuppressWarnings("unchecked")
     public static <S> S getActualSource(CommandContext<S> ctx) {
-        if (ctx.getRootNode() == Objects.requireNonNull(Minecraft.getInstance().getConnection()).getCommands().getRoot()) {
+        CommandDispatcher<FabricClientCommandSource> activeDispatcher = getActiveDispatcher();
+        if (activeDispatcher != null && ctx.getRootNode() != activeDispatcher.getRoot() && ctx.getSource() instanceof FabricClientCommandSource fabricSource) {
             // we're in the completion dispatcher, reparse using the real dispatcher to get the redirects
-            return (S) getActualSource(Objects.requireNonNull(getActiveDispatcher()).parse(
+            return (S) getActualSource(activeDispatcher.parse(
                     StringRange.encompassing(ctx.getRange(), ctx.getLastChild().getRange()).get(ctx.getInput()),
-                    (FabricClientCommandSource) ctx.getSource()
+                    fabricSource
             ));
         }
 

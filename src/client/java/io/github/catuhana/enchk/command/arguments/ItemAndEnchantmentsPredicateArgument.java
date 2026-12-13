@@ -10,8 +10,9 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.advancements.predicates.MinMaxBounds;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandBox;
 import net.minecraft.commands.arguments.ResourceArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -42,17 +43,15 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
     private static final SimpleCommandExceptionType INCOMPATIBLE_ENCHANTMENT_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("commands.cenchant.incompatible"));
     private static final DynamicCommandExceptionType ID_INVALID_EXCEPTION = new DynamicCommandExceptionType(id -> Component.translatable("argument.item.id.invalid", id));
 
-    private final HolderLookup<Enchantment> enchantmentLookup;
     private Predicate<Item> itemPredicate = item -> true;
     private BiPredicate<Item, Holder<Enchantment>> enchantmentPredicate = (item, ench) -> true;
     private boolean constrainMaxLevel = false;
 
-    private ItemAndEnchantmentsPredicateArgument(HolderLookup.Provider holderLookupProvider) {
-        this.enchantmentLookup = holderLookupProvider.lookupOrThrow(Registries.ENCHANTMENT);
+    private ItemAndEnchantmentsPredicateArgument() {
     }
 
-    public static ItemAndEnchantmentsPredicateArgument itemAndEnchantmentsPredicate(HolderLookup.Provider holderLookupProvider) {
-        return new ItemAndEnchantmentsPredicateArgument(holderLookupProvider);
+    public static ItemAndEnchantmentsPredicateArgument itemAndEnchantmentsPredicate() {
+        return new ItemAndEnchantmentsPredicateArgument();
     }
 
     public static ItemAndEnchantmentsPredicate getItemAndEnchantmentsPredicate(CommandContext<?> context, String name) {
@@ -71,7 +70,15 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
 
     @Override
     public ItemAndEnchantmentsPredicate parse(StringReader reader) throws CommandSyntaxException {
-        Parser parser = new Parser(reader);
+        return parse(reader, CommandBox.grabParseContext());
+    }
+
+    @Override
+    public <S> ItemAndEnchantmentsPredicate parse(StringReader reader, S source) throws CommandSyntaxException {
+        if (!(source instanceof SuggestionContext suggestionContext)) {
+            throw new UnsupportedOperationException("Unsupported command source: " + source);
+        }
+        Parser parser = new Parser(reader, suggestionContext.holderLookups().lookupOrThrow(Registries.ENCHANTMENT));
         parser.parse();
 
         Predicate<List<EnchantmentInstance>> predicate = enchantments -> {
@@ -110,10 +117,13 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
+        if (!(context.getSource() instanceof SuggestionContext suggestionContext)) {
+            return builder.buildFuture();
+        }
         StringReader reader = new StringReader(builder.getInput());
         reader.setCursor(builder.getStart());
 
-        Parser parser = new Parser(reader);
+        Parser parser = new Parser(reader, suggestionContext.holderLookups().lookupOrThrow(Registries.ENCHANTMENT));
         try {
             parser.parse();
         } catch (CommandSyntaxException ignore) {
@@ -155,6 +165,7 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
 
     private class Parser {
         private final StringReader reader;
+        private final HolderLookup<Enchantment> enchantmentLookup;
         private final List<EnchantmentInstancePredicate> with = new ArrayList<>();
         private final List<EnchantmentInstancePredicate> without = new ArrayList<>();
         @Nullable
@@ -162,8 +173,9 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
         private Item item;
         private boolean exact = false;
 
-        public Parser(StringReader reader) {
+        public Parser(StringReader reader, HolderLookup<Enchantment> enchantmentLookup) {
             this.reader = reader;
+            this.enchantmentLookup = enchantmentLookup;
         }
 
         public void parse() throws CommandSyntaxException {
@@ -281,7 +293,7 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
             if (suggest) {
                 suggestor = suggestions -> {
                     SuggestionsBuilder builder = suggestions.createOffset(start);
-                    SharedSuggestionProvider.suggestResource(allowedEnchantments.stream().map(ench -> ench.key().identifier()), builder);
+                    SuggestionContext.suggestResource(allowedEnchantments.stream().map(ench -> ench.key().identifier()), builder);
                     suggestions.add(builder);
                 };
             }
@@ -401,7 +413,7 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
             int start = reader.getCursor();
             suggestor = suggestions -> {
                 SuggestionsBuilder builder = suggestions.createOffset(start);
-                SharedSuggestionProvider.suggestResource(allowed, builder);
+                SuggestionContext.suggestResource(allowed, builder);
                 suggestions.add(builder);
             };
         }
@@ -417,7 +429,7 @@ public class ItemAndEnchantmentsPredicateArgument implements ArgumentType<ItemAn
                 if (!exact) {
                     validOptions.add("exactly");
                 }
-                SharedSuggestionProvider.suggest(validOptions, builder);
+                SuggestionContext.suggest(validOptions, builder);
                 suggestions.add(builder);
             };
         }

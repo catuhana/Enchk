@@ -10,7 +10,9 @@ import io.github.catuhana.enchk.util.idMatches
 import io.github.catuhana.enchk.util.keyOrThrow
 import net.minecraft.commands.arguments.ResourceArgument
 import net.minecraft.core.Holder
+import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.enchantment.Enchantment
@@ -18,7 +20,6 @@ import java.util.concurrent.CompletableFuture
 
 internal class EnchantmentFiltersParser(
     private val reader: StringReader,
-    private val enchantmentArgument: ResourceArgument<Enchantment>,
     private val enchantingTable: EnchantingTable,
     private val stack: ItemStack?
 ) {
@@ -106,7 +107,7 @@ internal class EnchantmentFiltersParser(
         !left.negated && !right.negated -> true
         left.negated && right.negated -> left.level == right.level || left.level == EnchantmentLevel.Wildcard || right.level == EnchantmentLevel.Wildcard
         else -> {
-            val (with, without) = if (left.negated)
+            val [with, without] = if (left.negated)
                 right to left
             else
                 left to right
@@ -119,7 +120,11 @@ internal class EnchantmentFiltersParser(
         expect { suggestEnchantments(it, taken) }
 
         val start = reader.cursor
-        val enchantment = enchantmentArgument.parse(reader)
+        val id = Identifier.read(reader)
+        val key = ResourceKey.create(Registries.ENCHANTMENT, id)
+        val enchantment = enchantingTable.getEnchantment(key).orElseThrow {
+            ResourceArgument.ERROR_UNKNOWN_RESOURCE.createWithContext(reader, id, Registries.ENCHANTMENT.identifier())
+        }
 
         if (!enchantingTable.isTableEnchantment(enchantment)) {
             reader.cursor = start

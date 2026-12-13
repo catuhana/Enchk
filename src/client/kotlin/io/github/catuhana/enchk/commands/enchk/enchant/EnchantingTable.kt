@@ -1,19 +1,21 @@
 package io.github.catuhana.enchk.commands.enchk.enchant
 
-import net.minecraft.commands.CommandBuildContext
 import net.minecraft.core.Holder
+import net.minecraft.core.HolderLookup
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
+import net.minecraft.resources.ResourceKey
 import net.minecraft.tags.EnchantmentTags
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.enchantment.Enchantment
+import java.util.*
 import kotlin.math.roundToInt
 
-class EnchantingTable(context: CommandBuildContext) {
-    private val enchantmentLookup = context.lookupOrThrow(Registries.ENCHANTMENT)
-    private val itemLookup = context.lookupOrThrow(Registries.ITEM)
+class EnchantingTable(registries: HolderLookup.Provider) {
+    private val enchantmentLookup = registries.lookupOrThrow(Registries.ENCHANTMENT)
+    private val itemLookup = registries.lookupOrThrow(Registries.ITEM)
 
     val enchantments: List<Holder.Reference<Enchantment>> by lazy {
         enchantmentLookup
@@ -28,6 +30,9 @@ class EnchantingTable(context: CommandBuildContext) {
             .filter { isEnchantable(ItemStack(it)) }
             .toList()
     }
+
+    fun getEnchantment(key: ResourceKey<Enchantment>): Optional<Holder.Reference<Enchantment>> =
+        enchantmentLookup.get(key)
 
     fun isTableEnchantment(enchantment: Holder<Enchantment>): Boolean =
         enchantment.`is`(EnchantmentTags.IN_ENCHANTING_TABLE)
@@ -57,7 +62,12 @@ class EnchantingTable(context: CommandBuildContext) {
         return result
     }
 
-    private companion object {
-        const val MAX_BASE_COST = 30
+    companion object {
+        private const val MAX_BASE_COST = 30
+
+        private val cache = WeakHashMap<HolderLookup.Provider, EnchantingTable>()
+
+        fun of(registries: HolderLookup.Provider): EnchantingTable =
+            cache.computeIfAbsent(registries, ::EnchantingTable)
     }
 }

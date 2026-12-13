@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.fabric.loom)
 }
 
-val modVersion = property("mod_version") as String
+val modVersion = "0.0.0"
 val javaVersion = libs.versions.java.get()
 
 kotlin {

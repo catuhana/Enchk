@@ -8,23 +8,26 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import io.github.catuhana.enchk.util.idMatches
 import io.github.catuhana.enchk.util.toStack
-import net.minecraft.commands.CommandBuildContext
+import net.minecraft.commands.CommandBox
 import net.minecraft.commands.arguments.item.ItemArgument
 import net.minecraft.commands.arguments.item.ItemInput
-import net.minecraft.commands.arguments.item.ItemParser
+import net.minecraft.commands.suggestions.SuggestionContext
 import net.minecraft.network.chat.Component
 import java.util.concurrent.CompletableFuture
 
-class EnchantableItemArgument(
-    context: CommandBuildContext,
-    private val enchantingTable: EnchantingTable
-) : ArgumentType<ItemInput> {
-    private val parser = ItemParser(context)
-    private val vanilla = ItemArgument.item(context)
+class EnchantableItemArgument : ArgumentType<ItemInput> {
+    private val vanilla = ItemArgument.item()
 
-    override fun parse(reader: StringReader): ItemInput {
+    override fun parse(reader: StringReader): ItemInput = parse(reader, CommandBox.grabParseContext())
+
+    override fun <S> parse(reader: StringReader, source: S): ItemInput {
+        val context =
+            source as? SuggestionContext
+                ?: throw UnsupportedOperationException("Unsupported command source: $source")
+
         val start = reader.cursor
-        val item = parser.parse(reader)
+        val item = ItemArgument.INSTANCE.parse(reader, context)
+        val enchantingTable = EnchantingTable.of(context.holderLookups())
 
         if (!enchantingTable.isEnchantable(item.toStack())) {
             reader.cursor = start
@@ -40,7 +43,10 @@ class EnchantableItemArgument(
         builder: SuggestionsBuilder
     ): CompletableFuture<Suggestions> {
         if ('[' in builder.remaining)
-            return vanilla.listSuggestions<S>(context, builder)
+            return vanilla.listSuggestions(context, builder)
+
+        val suggestionContext = context.source as? SuggestionContext ?: return builder.buildFuture()
+        val enchantingTable = EnchantingTable.of(suggestionContext.holderLookups())
 
         for (holder in enchantingTable.enchantableItems) {
             val identifier = holder.key().identifier()

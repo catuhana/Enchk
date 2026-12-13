@@ -38,11 +38,11 @@ internal fun validate(
 
     when (filters) {
         is EnchantmentFilters.Exact ->
-            filters.wanted.forEach { (enchantment, level) ->
+            filters.wanted.forEach { [enchantment, level] ->
                 check(enchantment, EnchantmentLevel.Fixed(level))
             }
 
         is EnchantmentFilters.Clauses ->
-            filters.enchantmentClauses.forEach { check(it.enchantment, it.level) }
+            filters.enchantmentClauses.forEach { (val enchantment, val level) -> check(enchantment, level) }
     }
 }

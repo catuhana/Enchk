@@ -16,20 +16,19 @@ internal const val FILTERS_ARG = "filters"
 
 object Enchant : Command("enchant") {
     override fun configure(builder: LiteralArgumentBuilder<FabricClientCommandSource>, context: CommandBuildContext) {
-        val enchantingTable = EnchantingTable(context)
-
         builder.then(
-            ClientCommands.argument(ITEM_ARG, EnchantableItemArgument(context, enchantingTable))
+            ClientCommands.argument(ITEM_ARG, EnchantableItemArgument())
                 .then(
-                    ClientCommands.argument(FILTERS_ARG, EnchantmentFiltersArgument(context, enchantingTable))
-                        .executes { execute(it, enchantingTable) }
+                    ClientCommands.argument(FILTERS_ARG, EnchantmentFiltersArgument())
+                        .executes(::execute)
                 )
         )
     }
 
-    private fun execute(context: CommandContext<FabricClientCommandSource>, enchantingTable: EnchantingTable): Int {
+    private fun execute(context: CommandContext<FabricClientCommandSource>): Int {
         val item = context.getArgument(ITEM_ARG, ItemInput::class.java)
         val filters = context.getArgument(FILTERS_ARG, EnchantmentFilters::class.java)
+        val enchantingTable = EnchantingTable.of(context.source.holderLookups())
 
         val stack = item.toStack()
 
