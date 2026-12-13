@@ -16,8 +16,7 @@ private val LEVEL_NOT_OBTAINABLE = Dynamic3CommandExceptionType { enchantment, l
     Component.translatable("commands.enchk.subcommand.enchant.levelNotObtainable", enchantment, level, item)
 }
 
-internal fun validate(
-    filters: EnchantmentFilters,
+internal fun EnchantmentFilters.validate(
     stack: ItemStack,
     itemIdentifier: Identifier,
     enchantingTable: EnchantingTable
@@ -36,13 +35,13 @@ internal fun validate(
             throw LEVEL_NOT_OBTAINABLE.create(identifier, enchantmentLevel.level, itemIdentifier)
     }
 
-    when (filters) {
+    when (this) {
         is EnchantmentFilters.Exact ->
-            filters.wanted.forEach { [enchantment, level] ->
+            wanted.forEach { [enchantment, level] ->
                 check(enchantment, EnchantmentLevel.Fixed(level))
             }
 
         is EnchantmentFilters.Clauses ->
-            filters.enchantmentClauses.forEach { (val enchantment, val level) -> check(enchantment, level) }
+            enchantmentClauses.forEach { (val enchantment, val level) -> check(enchantment, level) }
     }
 }

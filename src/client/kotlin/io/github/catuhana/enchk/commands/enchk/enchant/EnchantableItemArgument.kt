@@ -6,7 +6,8 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
-import io.github.catuhana.enchk.util.idMatches
+import io.github.catuhana.enchk.util.keyOrThrow
+import io.github.catuhana.enchk.util.matches
 import io.github.catuhana.enchk.util.toStack
 import net.minecraft.commands.CommandBox
 import net.minecraft.commands.arguments.item.ItemArgument
@@ -39,7 +40,7 @@ object EnchantableItemArgument : ArgumentType<ItemInput> {
         if (!enchantingTable.isEnchantable(item.toStack())) {
             reader.cursor = start
 
-            throw NOT_ENCHANTABLE.createWithContext(reader, item.item().unwrapKey().orElseThrow().identifier())
+            throw NOT_ENCHANTABLE.createWithContext(reader, item.item().keyOrThrow().identifier())
         }
 
         return item
@@ -58,7 +59,7 @@ object EnchantableItemArgument : ArgumentType<ItemInput> {
         for (holder in enchantingTable.enchantableItems) {
             val identifier = holder.key().identifier()
 
-            if (idMatches(identifier, builder.remaining))
+            if (identifier.matches(builder.remaining))
                 builder.suggest(identifier.toString())
         }
 

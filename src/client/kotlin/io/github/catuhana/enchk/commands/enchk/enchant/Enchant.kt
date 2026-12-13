@@ -32,7 +32,7 @@ object Enchant : Command("enchant") {
 
         val stack = item.toStack()
 
-        validate(filters, stack, item.item().keyOrThrow().identifier(), enchantingTable)
+        filters.validate(stack, item.item().keyOrThrow().identifier(), enchantingTable)
 
         Logger.info("item={}, filters={}", item, filters)
 

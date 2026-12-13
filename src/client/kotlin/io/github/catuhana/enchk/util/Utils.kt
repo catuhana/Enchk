@@ -10,11 +10,11 @@ internal fun <T : Any> Holder<T>.keyOrThrow(): ResourceKey<T> = unwrapKey().orEl
 
 internal fun ItemInput.toStack(): ItemStack = ItemStack(item(), 1, components())
 
-internal fun idMatches(id: Identifier, partial: String): Boolean {
+internal fun Identifier.matches(partial: String): Boolean {
     val needle = partial.lowercase()
 
     return if (':' in needle)
-        id.toString().contains(needle)
+        toString().contains(needle)
     else
-        id.namespace.contains(needle) || id.path.contains(needle)
+        namespace.contains(needle) || path.contains(needle)
 }

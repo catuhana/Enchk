@@ -6,8 +6,8 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
-import io.github.catuhana.enchk.util.idMatches
 import io.github.catuhana.enchk.util.keyOrThrow
+import io.github.catuhana.enchk.util.matches
 import net.minecraft.commands.arguments.ResourceArgument
 import net.minecraft.core.Holder
 import net.minecraft.core.registries.Registries
@@ -24,10 +24,10 @@ internal class EnchantmentFiltersParser(
     private val stack: ItemStack?
 ) {
     private var suggestStart = reader.cursor
-    private var suggest: (SuggestionsBuilder) -> Unit = {}
+    private var suggest: SuggestionsBuilder.() -> Unit = {}
 
     fun parse(): EnchantmentFilters {
-        expect { suggestKeywords(it, ALL_KEYWORDS) }
+        expect { suggestKeywords(ALL_KEYWORDS) }
 
         return when (val keyword = readKeyword(ALL_KEYWORDS)) {
             EXACT -> parseExact()
@@ -42,7 +42,7 @@ internal class EnchantmentFiltersParser(
         }
 
         val offset = builder.createOffset(suggestStart)
-        suggest(offset)
+        offset.suggest()
 
         return offset.buildFuture()
     }
@@ -57,7 +57,7 @@ internal class EnchantmentFiltersParser(
             beginLevel(enchantment, wildcard = false)
 
             wanted[enchantment] = readLevel(enchantment)
-        } while (hasNext { suggestEnchantments(it, keysOf(wanted.keys)) })
+        } while (hasNext { suggestEnchantments(keysOf(wanted.keys)) })
 
         return EnchantmentFilters.Exact(wanted)
     }
@@ -70,7 +70,7 @@ internal class EnchantmentFiltersParser(
             space()
 
             val negated = keyword == WITHOUT
-            val enchantment = readEnchantment(taken = if (negated) emptySet() else withTaken(enchantmentClauses))
+            val enchantment = readEnchantment(taken = if (negated) emptySet() else enchantmentClauses.withTaken())
 
             beginLevel(enchantment, wildcard = true)
             val level = if (acceptWildcard())
@@ -80,13 +80,13 @@ internal class EnchantmentFiltersParser(
 
             val enchantmentClause = EnchantmentClause(enchantment, level, negated)
             if (enchantmentClauses.any {
-                    it.enchantment.keyOrThrow() == enchantment.keyOrThrow() && conflicts(it, enchantmentClause)
+                    it.enchantment.keyOrThrow() == enchantment.keyOrThrow() && it.conflictsWith(enchantmentClause)
                 })
                 throw CONFLICTING_CLAUSES.createWithContext(reader)
 
             enchantmentClauses += enchantmentClause
 
-            if (!hasNext { suggestKeywords(it, CLAUSE_KEYWORDS) })
+            if (!hasNext { suggestKeywords(CLAUSE_KEYWORDS) })
                 break
             keyword = readKeyword(CLAUSE_KEYWORDS)
         }
@@ -94,30 +94,29 @@ internal class EnchantmentFiltersParser(
         return EnchantmentFilters.Clauses(enchantmentClauses)
     }
 
-    private fun withTaken(enchantmentClauses: List<EnchantmentClause>): Set<ResourceKey<Enchantment>> =
-        enchantmentClauses
-            .filter { !it.negated }
+    private fun List<EnchantmentClause>.withTaken(): Set<ResourceKey<Enchantment>> =
+        filter { !it.negated }
             .map { it.enchantment.keyOrThrow() }
             .toSet()
 
     private fun keysOf(holders: Collection<Holder<Enchantment>>): Set<ResourceKey<Enchantment>> =
         holders.mapTo(HashSet()) { it.keyOrThrow() }
 
-    private fun conflicts(left: EnchantmentClause, right: EnchantmentClause): Boolean = when {
-        !left.negated && !right.negated -> true
-        left.negated && right.negated -> left.level == right.level || left.level == EnchantmentLevel.Wildcard || right.level == EnchantmentLevel.Wildcard
+    private fun EnchantmentClause.conflictsWith(other: EnchantmentClause): Boolean = when {
+        !negated && !other.negated -> true
+        negated && other.negated -> level == other.level || level == EnchantmentLevel.Wildcard || other.level == EnchantmentLevel.Wildcard
         else -> {
-            val [with, without] = if (left.negated)
-                right to left
+            val [with, without] = if (negated)
+                other to this
             else
-                left to right
+                this to other
 
             without.level == EnchantmentLevel.Wildcard || without.level == with.level
         }
     }
 
     private fun readEnchantment(taken: Set<ResourceKey<Enchantment>> = emptySet()): Holder<Enchantment> {
-        expect { suggestEnchantments(it, taken) }
+        expect { suggestEnchantments(taken) }
 
         val start = reader.cursor
         val id = Identifier.read(reader)
@@ -141,7 +140,7 @@ internal class EnchantmentFiltersParser(
     private fun beginLevel(enchantment: Holder<Enchantment>, wildcard: Boolean) {
         space()
 
-        expect { suggestLevels(it, enchantment, wildcard) }
+        expect { suggestLevels(enchantment, wildcard) }
     }
 
     private fun readLevel(enchantment: Holder<Enchantment>): Int {
@@ -171,7 +170,7 @@ internal class EnchantmentFiltersParser(
         reader.skipWhitespace()
     }
 
-    private fun hasNext(next: (SuggestionsBuilder) -> Unit): Boolean {
+    private fun hasNext(next: SuggestionsBuilder.() -> Unit): Boolean {
         if (!reader.canRead())
             return false
 
@@ -184,15 +183,15 @@ internal class EnchantmentFiltersParser(
     private fun acceptWildcard(): Boolean =
         (reader.canRead() && reader.peek() == '*').also { if (it) reader.skip() }
 
-    private fun expect(suggester: (SuggestionsBuilder) -> Unit) {
+    private fun expect(suggester: SuggestionsBuilder.() -> Unit) {
         suggestStart = reader.cursor
         suggest = suggester
     }
 
-    private fun suggestKeywords(builder: SuggestionsBuilder, keywords: List<String>) =
-        keywords.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+    private fun SuggestionsBuilder.suggestKeywords(keywords: List<String>) =
+        keywords.filter { it.startsWith(remainingLowerCase) }.forEach(::suggest)
 
-    private fun suggestLevels(builder: SuggestionsBuilder, enchantment: Holder<Enchantment>, wildcard: Boolean) {
+    private fun SuggestionsBuilder.suggestLevels(enchantment: Holder<Enchantment>, wildcard: Boolean) {
         val def = enchantment.value()
         val levels = if (stack != null)
             enchantingTable.obtainableLevels(enchantment, stack)
@@ -206,11 +205,11 @@ internal class EnchantmentFiltersParser(
                     emptyList()
 
         options.filter {
-            it.startsWith(builder.remainingLowerCase)
-        }.forEach(builder::suggest)
+            it.startsWith(remainingLowerCase)
+        }.forEach(::suggest)
     }
 
-    private fun suggestEnchantments(builder: SuggestionsBuilder, taken: Set<ResourceKey<Enchantment>>) {
+    private fun SuggestionsBuilder.suggestEnchantments(taken: Set<ResourceKey<Enchantment>>) {
         for (reference in enchantingTable.enchantments) {
             if (reference.key() in taken)
                 continue
@@ -219,8 +218,8 @@ internal class EnchantmentFiltersParser(
                 continue
 
             val identifier = reference.key().identifier()
-            if (idMatches(identifier, builder.remaining))
-                builder.suggest(identifier.toString())
+            if (identifier.matches(remaining))
+                suggest(identifier.toString())
         }
     }
 
