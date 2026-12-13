@@ -8,18 +8,18 @@ import io.github.catuhana.enchk.util.keyOrThrow
 import io.github.catuhana.enchk.util.toStack
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
-import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.arguments.item.ItemInput
+import com.mojang.brigadier.Command as BrigadierCommand
 
 internal const val ITEM_ARG = "item"
 internal const val FILTERS_ARG = "filters"
 
 object Enchant : Command("enchant") {
-    override fun configure(builder: LiteralArgumentBuilder<FabricClientCommandSource>, context: CommandBuildContext) {
-        builder.then(
-            ClientCommands.argument(ITEM_ARG, EnchantableItemArgument())
+    override fun LiteralArgumentBuilder<FabricClientCommandSource>.configure() {
+        then(
+            ClientCommands.argument(ITEM_ARG, EnchantableItemArgument)
                 .then(
-                    ClientCommands.argument(FILTERS_ARG, EnchantmentFiltersArgument())
+                    ClientCommands.argument(FILTERS_ARG, EnchantmentFiltersArgument)
                         .executes(::execute)
                 )
         )
@@ -36,6 +36,6 @@ object Enchant : Command("enchant") {
 
         Logger.info("item={}, filters={}", item, filters)
 
-        return 0
+        return BrigadierCommand.SINGLE_SUCCESS
     }
 }
