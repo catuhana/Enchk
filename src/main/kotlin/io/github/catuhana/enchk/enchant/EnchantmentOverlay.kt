@@ -9,9 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent
-import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.registries.Registries
-import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.util.CommonColors
@@ -110,51 +108,6 @@ object EnchantmentOverlay {
 
         val left = panelLeft(tableLeftPos)
         return mouseX >= left && mouseX < left + PANEL_WIDTH && mouseY >= tableTopPos && mouseY < tableTopPos + PANEL_HEIGHT
-    }
-
-    @JvmStatic
-    fun buildSlotTooltip(menu: EnchantmentMenu, slotIndex: Int, player: LocalPlayer?): Tooltip? {
-        if (player == null || !EnchantmentCracker.isXpSeedCracked()) return null
-
-        val cost = menu.costs[slotIndex]
-
-        if (cost <= 0) return null
-
-        val predictedEnchantments = EnchantmentCracker.getEnchantmentsInTable(slotIndex, menu) ?: return null
-        if (predictedEnchantments.isEmpty()) return null
-
-        val registry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-        EnchantmentCracker.sortIntoTooltipOrder(registry, predictedEnchantments)
-
-        val lines = mutableListOf<Component>()
-        lines.add(Component.translatable("enchk.panel.tooltip.guaranteed").withStyle(ChatFormatting.LIGHT_PURPLE))
-        for (enchantment in predictedEnchantments) {
-            lines.add(EnchantmentCracker.formatEnchantment(enchantment))
-        }
-
-        if (!player.hasInfiniteMaterials()) {
-            lines.add(CommonComponents.EMPTY)
-
-            val lapisCost = slotIndex + 1
-
-            if (player.experienceLevel < cost) {
-                lines.add(
-                    Component.translatable("container.enchant.level.requirement", cost)
-                        .withStyle(ChatFormatting.RED)
-                )
-            } else {
-                val lapisKey = if (lapisCost == 1) "container.enchant.lapis.one" else "container.enchant.lapis.many"
-                val levelKey = if (lapisCost == 1) "container.enchant.level.one" else "container.enchant.level.many"
-
-                lines.add(
-                    Component.translatable(lapisKey, lapisCost)
-                        .withStyle(if (menu.goldCount >= lapisCost) ChatFormatting.GRAY else ChatFormatting.RED)
-                )
-                lines.add(Component.translatable(levelKey, lapisCost).withStyle(ChatFormatting.GRAY))
-            }
-        }
-
-        return Tooltip.create(CommonComponents.joinLines(lines))
     }
 
     @JvmStatic
