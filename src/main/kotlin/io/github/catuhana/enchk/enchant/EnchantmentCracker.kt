@@ -442,7 +442,7 @@ object EnchantmentCracker {
         val knownPlayerSeed = PlayerRng.currentSeed
         val knownXpSeed = (xpSeedState as? XpSeedState.Cracked)?.xpSeed
 
-        if (knownPlayerSeed == null && knownXpSeed == null) {
+        if (simulate && knownPlayerSeed == null && knownXpSeed == null) {
             Chat.sendFeedback(
                 Component.translatable("enchk.commands.subcommand.enchant.uncracked")
                     .withStyle(ChatFormatting.RED)
@@ -462,28 +462,43 @@ object EnchantmentCracker {
         stack: ItemStack,
         filters: EnchantmentFilters,
         simulate: Boolean,
-        playerSeed: Long?,
+        initialPlayerSeed: Long?,
         crackedXpSeed: Int?
     ) {
         val player = Minecraft.getInstance().player ?: return
         val enchantmentRegistry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
 
-        val startKey = if (simulate) {
-            "enchk.commands.subcommand.simulate.starting"
-        } else {
-            "enchk.commands.subcommand.enchant.starting"
+        var playerSeed = initialPlayerSeed
+        var preMatchedNoDummy: ManipulateResult? = null
+
+        if (!simulate && playerSeed == null) {
+            // Check whether the already-cracked table XP seed matches before throwing items to sync.
+            if (crackedXpSeed != null) {
+                preMatchedNoDummy = search(stack, filters, null, crackedXpSeed, enchantmentRegistry)
+            }
+            if (preMatchedNoDummy == null) {
+                playerSeed = SeedCracker.crackInline() ?: return
+            }
         }
-        Chat.sendFeedback(
-            Component.translatable(startKey)
-                .withStyle(ChatFormatting.GRAY)
-                .append(" ")
-                .append(Chat.cancelButton())
-        )
+
+        if (preMatchedNoDummy == null) {
+            val startKey = if (simulate) {
+                "enchk.commands.subcommand.simulate.starting"
+            } else {
+                "enchk.commands.subcommand.enchant.starting"
+            }
+            Chat.sendFeedback(
+                Component.translatable(startKey)
+                    .withStyle(ChatFormatting.GRAY)
+                    .append(" ")
+                    .append(Chat.cancelButton())
+            )
+        }
 
         var unexpectedDuringRun: RngCallType? = null
 
         coroutineScope {
-            var workJob: kotlinx.coroutines.Job? = null
+            var workJob: Job? = null
             if (!simulate) {
                 unexpectedRngHandler = { callType ->
                     if (unexpectedDuringRun == null) {
@@ -495,7 +510,8 @@ object EnchantmentCracker {
 
             try {
                 workJob = launch {
-                    val result = search(stack, filters, playerSeed, crackedXpSeed, enchantmentRegistry)
+                    val result = preMatchedNoDummy
+                        ?: search(stack, filters, playerSeed, crackedXpSeed, enchantmentRegistry)
 
                     if (result == null) {
                         Chat.sendError("enchk.commands.subcommand.enchant.failed")

@@ -20,16 +20,18 @@ object SeedCracker {
     // Computed by brute-forcing all 48-bit seeds for item-drop horizontal velocity quantisation error.
     const val MAX_ERROR = 0.00883889f
 
-    fun start(): Boolean {
-        ServerBrand.warnIfModded()
-        return EnchkActions.launch("crack") {
-            crack()
-        }
+    fun start(): Boolean = EnchkActions.launch("sync") {
+        crackInline()
     }
 
-    private suspend fun crack() {
+    /**
+     * Cracks the 48-bit player RNG seed within the caller's active action coroutine,
+     * returning the cracked seed or `null` if syncing failed or was interrupted.
+     */
+    suspend fun crackInline(): Long? {
+        ServerBrand.warnIfModded()
         Chat.sendFeedback(
-            Component.translatable("enchk.commands.subcommand.crack.starting")
+            Component.translatable("enchk.commands.subcommand.sync.starting")
                 .withStyle(ChatFormatting.GRAY)
                 .append(" ")
                 .append(Chat.cancelButton())
@@ -38,12 +40,12 @@ object SeedCracker {
         try {
             for (attempt in 1..MAX_ATTEMPTS) {
                 Chat.setOverlay(
-                    Component.translatable("enchk.commands.subcommand.crack.attempt", attempt, MAX_ATTEMPTS)
+                    Component.translatable("enchk.commands.subcommand.sync.attempt", attempt, MAX_ATTEMPTS)
                         .withStyle(ChatFormatting.LIGHT_PURPLE),
                     durationTicks = 100
                 )
 
-                val player = Minecraft.getInstance().player ?: return
+                val player = Minecraft.getInstance().player ?: return null
                 player.snapTo(player.position(), player.yRot, 90f)
                 player.connection.send(
                     ServerboundMovePlayerPacket.Rot(player.yRot, 90f, player.onGround(), player.horizontalCollision)
@@ -69,15 +71,15 @@ object SeedCracker {
                 when (outcome) {
                     is ThrowOutcome.Failed -> {
                         PlayerRng.resetSilently()
-                        return
+                        return null
                     }
 
                     is ThrowOutcome.UnexpectedRng -> {
                         Chat.sendError(
-                            "enchk.commands.subcommand.crack.unexpectedCall",
+                            "enchk.commands.subcommand.sync.unexpectedCall",
                             outcome.callType.resetMessage
                         )
-                        return
+                        return null
                     }
 
                     ThrowOutcome.Success -> Unit
@@ -100,35 +102,36 @@ object SeedCracker {
 
                 // Abort cleanly if an unexpected RNG call occurred while solving off-thread.
                 if (PlayerRng.state !is PlayerCrackState.Cracking) {
-                    return
+                    return null
                 }
 
                 if (seeds.size == 1) {
                     val seed = seeds[0]
                     PlayerRng.setCracked(seed)
                     val seedHover = Component.translatable(
-                        "enchk.commands.subcommand.crack.success.seed",
+                        "enchk.commands.subcommand.sync.success.seed",
                         Component.literal(seed.toString(16)).withStyle(ChatFormatting.LIGHT_PURPLE)
                     ).withStyle(ChatFormatting.GRAY)
                     Chat.sendFeedback(
                         Chat.withHover(
-                            Component.translatable("enchk.commands.subcommand.crack.success")
+                            Component.translatable("enchk.commands.subcommand.sync.success")
                                 .withStyle(ChatFormatting.GREEN)
                                 .append(" ")
                                 .append(
-                                    Component.translatable("enchk.commands.subcommand.crack.success.detail")
+                                    Component.translatable("enchk.commands.subcommand.sync.success.detail")
                                         .withStyle(ChatFormatting.GRAY)
                                 ),
                             seedHover
                         )
                     )
-                    return
+                    return seed
                 }
             }
 
             PlayerRng.resetSilently()
-            Chat.sendError("enchk.commands.subcommand.crack.failed")
-            Chat.sendHelp("enchk.commands.subcommand.crack.failed.help")
+            Chat.sendError("enchk.commands.subcommand.sync.failed")
+            Chat.sendHelp("enchk.commands.subcommand.sync.failed.help")
+            return null
         } finally {
             if (PlayerRng.state is PlayerCrackState.Cracking) {
                 PlayerRng.resetSilently()

@@ -62,7 +62,7 @@ object Chat {
         actionButton("enchk.commands.button.cancel", "/enchk cancel", ChatFormatting.RED)
 
     fun syncButton(@Translatable key: String = "enchk.commands.button.sync"): MutableComponent =
-        actionButton(key, "/enchk crack", ChatFormatting.LIGHT_PURPLE)
+        actionButton(key, "/enchk sync", ChatFormatting.LIGHT_PURPLE)
 
     fun withHover(base: MutableComponent, tooltip: Component): MutableComponent =
         base.withStyle { it.withHoverEvent(HoverEvent.ShowText(tooltip)) }
