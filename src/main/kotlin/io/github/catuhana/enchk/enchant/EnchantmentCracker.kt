@@ -438,7 +438,12 @@ object EnchantmentCracker {
 
     // ===== Enchantment Manipulation & Simulation =====
 
-    fun manipulate(stack: ItemStack, filters: EnchantmentFilters, simulate: Boolean): Boolean {
+    fun manipulate(
+        stack: ItemStack,
+        filters: EnchantmentFilters,
+        simulate: Boolean,
+        enchantCommand: String? = null
+    ): Boolean {
         val knownPlayerSeed = PlayerRng.currentSeed
         val knownXpSeed = (xpSeedState as? XpSeedState.Cracked)?.xpSeed
 
@@ -454,7 +459,7 @@ object EnchantmentCracker {
 
         val actionName = if (simulate) "simulate" else "enchant"
         return EnchkActions.launch(actionName) {
-            runManipulation(stack.copy(), filters, simulate, knownPlayerSeed, knownXpSeed)
+            runManipulation(stack.copy(), filters, simulate, enchantCommand, knownPlayerSeed, knownXpSeed)
         }
     }
 
@@ -462,6 +467,7 @@ object EnchantmentCracker {
         stack: ItemStack,
         filters: EnchantmentFilters,
         simulate: Boolean,
+        enchantCommand: String?,
         initialPlayerSeed: Long?,
         crackedXpSeed: Int?
     ) {
@@ -526,7 +532,7 @@ object EnchantmentCracker {
                         return@launch
                     }
 
-                    reportResult(result, enchantmentRegistry)
+                    reportResult(result, enchantmentRegistry, enchantCommand)
 
                     if (simulate) return@launch
 
@@ -750,7 +756,11 @@ object EnchantmentCracker {
         return null
     }
 
-    private fun reportResult(result: ManipulateResult, enchantmentRegistry: Registry<Enchantment>) {
+    private fun reportResult(
+        result: ManipulateResult,
+        enchantmentRegistry: Registry<Enchantment>,
+        enchantCommand: String?
+    ) {
         val sep = Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY)
         val message = Component.translatable("enchk.enchant.match.header")
             .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
@@ -788,6 +798,10 @@ object EnchantmentCracker {
             message.append("\n")
                 .append(Component.literal("  - ").withStyle(ChatFormatting.DARK_GRAY))
                 .append(formatEnchantment(ench))
+        }
+
+        if (enchantCommand != null) {
+            message.append("\n").append(Chat.enchantButton(enchantCommand))
         }
 
         Chat.sendFeedback(message)

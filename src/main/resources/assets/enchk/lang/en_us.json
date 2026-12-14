@@ -1,6 +1,7 @@
 {
   "enchk.commands.busy": "Already running %s.",
   "enchk.commands.button.cancel": "Cancel",
+  "enchk.commands.button.enchant": "Enchant",
   "enchk.commands.button.hover": "Click to run %s",
   "enchk.commands.button.resync": "Resync",
   "enchk.commands.button.sync": "Sync",

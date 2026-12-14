@@ -64,6 +64,9 @@ object Chat {
     fun syncButton(@Translatable key: String = "enchk.commands.button.sync"): MutableComponent =
         actionButton(key, "/enchk sync", ChatFormatting.LIGHT_PURPLE)
 
+    fun enchantButton(command: String): MutableComponent =
+        actionButton("enchk.commands.button.enchant", command, ChatFormatting.GREEN)
+
     fun withHover(base: MutableComponent, tooltip: Component): MutableComponent =
         base.withStyle { it.withHoverEvent(HoverEvent.ShowText(tooltip)) }
 }

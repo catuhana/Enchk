@@ -1,6 +1,7 @@
 {
   "enchk.commands.busy": "%s zaten çalışıyor.",
   "enchk.commands.button.cancel": "İptal",
+  "enchk.commands.button.enchant": "Büyüle",
   "enchk.commands.button.hover": "%s komutunu çalıştırmak için tıkla",
   "enchk.commands.button.resync": "Yeniden Eşitle",
   "enchk.commands.button.sync": "Eşitle",

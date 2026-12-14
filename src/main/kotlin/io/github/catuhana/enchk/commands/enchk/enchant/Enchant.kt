@@ -56,9 +56,18 @@ private fun executeEnchant(
     val stack = item.toStack()
     filters.validate(stack, item.item().keyOrThrow().identifier(), enchantingTable)
 
-    return if (EnchantmentCracker.manipulate(stack, filters, simulate)) {
+    val enchantCommand = if (simulate) toEnchantCommand(context) else null
+    return if (EnchantmentCracker.manipulate(stack, filters, simulate, enchantCommand)) {
         BrigadierCommand.SINGLE_SUCCESS
     } else {
         0
     }
+}
+
+private fun toEnchantCommand(context: CommandContext<FabricClientCommandSource>): String? {
+    val simulateNode = context.nodes.firstOrNull { it.node.name == "simulate" } ?: return null
+    val input = context.input
+    val range = simulateNode.range
+    val replaced = input.substring(0, range.start) + "enchant" + input.substring(range.end)
+    return if (replaced.startsWith('/')) replaced else "/$replaced"
 }
