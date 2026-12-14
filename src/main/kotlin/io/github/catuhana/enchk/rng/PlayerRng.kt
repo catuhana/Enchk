@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.BlockPos
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceKey
@@ -25,16 +25,17 @@ import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
 import net.minecraft.world.item.ItemUseAnimation
+import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.Consumable
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect
+import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect
 import net.minecraft.world.item.enchantment.Enchantment
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents
 import net.minecraft.world.item.enchantment.EnchantmentHelper
 import net.minecraft.world.item.enchantment.Enchantments
-import net.minecraft.world.level.block.Blocks
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.math.min
+import kotlin.math.max
 
 sealed interface PlayerCrackState {
     val translationKey: String
@@ -70,6 +71,7 @@ enum class RngCallType(@Translatable(prefix = "enchk.rng.reset.") key: String) {
     AMETHYST_CHIME("amethystChime"),
     ANVIL("anvil"),
     CONSUME("consume"),
+    CONSUME_STATUS_EFFECTS("consumeStatusEffects"),
     CROSSBOW("crossbow"),
     DESYNC("desync"),
     DRINK("drink"),
@@ -81,7 +83,6 @@ enum class RngCallType(@Translatable(prefix = "enchk.rng.reset.") key: String) {
     FALL_FLYING("fallFlying"),
     FIRE_EXTINGUISH("fireExtinguish"),
     FOOD("food"),
-    FROST_WALKER("frostWalker"),
     GIVE("give"),
     MENDING("mending"),
     PLAYER_HURT("playerHurt"),
@@ -90,6 +91,7 @@ enum class RngCallType(@Translatable(prefix = "enchk.rng.reset.") key: String) {
     SOUL_SPEED("soulSpeed"),
     SPRINT("sprint"),
     SWIM("swim"),
+    TELEPORT("teleport"),
     XP("xp");
 
     val resetMessage: Component = Component.translatable("enchk.rng.reset.$key")
@@ -240,7 +242,7 @@ object PlayerRng {
     }
 
     @JvmStatic
-    fun onConsume(particleCount: Int, remainingTicks: Int, consumable: Consumable) {
+    fun onConsume(stack: ItemStack, particleCount: Int, remainingTicks: Int, consumable: Consumable) {
         val callType = when (consumable.animation()) {
             ItemUseAnimation.EAT -> RngCallType.FOOD
             ItemUseAnimation.DRINK -> RngCallType.DRINK
@@ -253,16 +255,43 @@ object PlayerRng {
         val current = state
         when {
             event.maintained && current is PlayerCrackState.Cracked -> {
-                if (remainingTicks < 0 && particleCount != 16) {
+                if (remainingTicks <= 0 && particleCount != 16) {
                     return
                 }
 
-                val calls = 3 + if (consumable.hasConsumeParticles()) particleCount * 3 else 0
-                state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
+                val soundCalls = when {
+                    consumable.sound().isEmpty -> 0
+                    consumable.animation() == ItemUseAnimation.DRINK -> 1
+                    else -> 3
+                }
+                val particleCalls = if (consumable.hasConsumeParticles()) particleCount * 4 else 0
+                val finishFoodCalls = if (particleCount == 16 && stack.has(DataComponents.FOOD)) {
+                    if (consumable.sound().isEmpty) 1 else 3
+                } else {
+                    0
+                }
+
+                val calls = soundCalls + particleCalls + finishFoodCalls
+                if (calls > 0) {
+                    state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
+                }
             }
 
             event.maintainedEvenIfUnknown -> Unit
             else -> resetInternal(callType, notifyListeners = false)
+        }
+
+        if (particleCount == 16) {
+            onConsumeEffects(consumable)
+        }
+    }
+
+    private fun onConsumeEffects(consumable: Consumable) {
+        for (effect in consumable.onConsumeEffects()) {
+            when (effect) {
+                is ApplyStatusEffectsConsumeEffect -> maintainOrReset(RngCallType.CONSUME_STATUS_EFFECTS, calls = 1)
+                is TeleportRandomlyConsumeEffect -> reset(RngCallType.TELEPORT)
+            }
         }
     }
 
@@ -277,8 +306,11 @@ object PlayerRng {
     }
 
     @JvmStatic
-    fun onCrossbowUse() {
-        maintainOrReset(RngCallType.CROSSBOW, calls = 1)
+    fun onCrossbowUse(projectileCount: Int) {
+        val calls = max(0, projectileCount - 1)
+        if (calls > 0) {
+            maintainOrReset(RngCallType.CROSSBOW, calls = calls)
+        }
     }
 
     @JvmStatic
@@ -292,32 +324,12 @@ object PlayerRng {
     }
 
     @JvmStatic
-    fun onMovementTick(player: LocalPlayer, lastBlockPos: BlockPos?): BlockPos {
-        val level = player.level()
-
+    fun checkSoulSpeed(player: LocalPlayer) {
         if (player.enchantmentLevel(Enchantments.SOUL_SPEED) > 0
-            && level.getBlockState(player.blockPosBelowThatAffectsMyMovement).`is`(BlockTags.SOUL_SPEED_BLOCKS)
+            && player.level().getBlockState(player.blockPosBelowThatAffectsMyMovement).`is`(BlockTags.SOUL_SPEED_BLOCKS)
         ) {
             reset(RngCallType.SOUL_SPEED)
         }
-
-        val currentPos = player.blockPosition()
-        val frostWalkerLevel = player.enchantmentLevel(Enchantments.FROST_WALKER)
-
-        if (frostWalkerLevel > 0 && player.onGround() && currentPos != lastBlockPos) {
-            val radius = min(16, 2 + frostWalkerLevel)
-            for (pos in BlockPos.betweenClosed(
-                currentPos.offset(-radius, -1, -radius),
-                currentPos.offset(radius, -1, radius)
-            )) {
-                if (level.getBlockState(pos).`is`(Blocks.WATER)) {
-                    reset(RngCallType.FROST_WALKER)
-                    break
-                }
-            }
-        }
-
-        return currentPos
     }
 
     fun throwItem(): ThrowResult {

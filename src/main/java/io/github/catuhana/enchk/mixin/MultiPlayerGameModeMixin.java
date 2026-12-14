@@ -37,7 +37,9 @@ public abstract class MultiPlayerGameModeMixin {
     private void onItemEnchanted(int containerId, int buttonId, CallbackInfo ci) {
         if (this.minecraft.player != null
                 && this.minecraft.player.containerMenu instanceof EnchantmentMenu menu
-                && menu.containerId == containerId) {
+                && menu.containerId == containerId
+                && buttonId >= 0
+                && buttonId < 3) {
             PlayerRng.onEnchantedItem();
         }
     }

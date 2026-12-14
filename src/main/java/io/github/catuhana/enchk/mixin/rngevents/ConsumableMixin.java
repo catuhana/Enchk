@@ -16,7 +16,7 @@ public abstract class ConsumableMixin {
     @Inject(method = "emitParticlesAndSounds", at = @At("HEAD"))
     private void onEmitParticlesAndSounds(RandomSource random, LivingEntity user, ItemStack itemStack, int particleCount, CallbackInfo ci) {
         if (user == Minecraft.getInstance().player) {
-            PlayerRng.onConsume(particleCount, user.getUseItemRemainingTicks(), (Consumable) (Object) this);
+            PlayerRng.onConsume(itemStack, particleCount, user.getUseItemRemainingTicks(), (Consumable) (Object) this);
         }
     }
 }

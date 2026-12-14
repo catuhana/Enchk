@@ -3,7 +3,6 @@ package io.github.catuhana.enchk.mixin.rngevents;
 import io.github.catuhana.enchk.rng.PlayerRng;
 import io.github.catuhana.enchk.rng.RngCallType;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +16,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidIds;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -28,9 +26,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity {
-    @Unique
-    private @Nullable BlockPos enchk_lastBlockPos;
-
     protected LivingEntityMixin(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
@@ -60,20 +55,20 @@ public abstract class LivingEntityMixin extends Entity {
         if (this.enchk_isThePlayer()
                 && this.isAlive()
                 && this.isEyeInFluid(FluidIds.WATER)
-                && (this.getAttributeValue(Attributes.OXYGEN_BONUS) > 0.0 || this.getAirSupply() <= -20)) {
+                && this.getAttributeValue(Attributes.OXYGEN_BONUS) > 0.0) {
             PlayerRng.reset(RngCallType.SWIM);
         }
     }
 
     @Inject(method = "onEquipItem", at = @At("HEAD"))
     private void onEquipItem(EquipmentSlot slot, ItemStack oldStack, ItemStack stack, CallbackInfo ci) {
-        if (!this.enchk_isThePlayer()) {
+        if (!this.enchk_isThePlayer() || this.isSilent()) {
             return;
         }
         boolean emptySlotClickWithEmpty = stack.isEmpty() && oldStack.isEmpty();
         if (!emptySlotClickWithEmpty && !ItemStack.isSameItemSameComponents(oldStack, stack) && !this.firstTick) {
             Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
-            if (equippable != null && slot == equippable.slot()) {
+            if (equippable != null && slot == equippable.slot() && equippable.equipSound().isPresent()) {
                 PlayerRng.onEquipItem();
             }
         }
@@ -89,7 +84,7 @@ public abstract class LivingEntityMixin extends Entity {
     @Inject(method = "baseTick", at = @At("RETURN"))
     private void onBaseTickReturn(CallbackInfo ci) {
         if ((Object) this instanceof LocalPlayer player) {
-            this.enchk_lastBlockPos = PlayerRng.onMovementTick(player, this.enchk_lastBlockPos);
+            PlayerRng.checkSoulSpeed(player);
         }
     }
 
