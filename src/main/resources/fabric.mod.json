@@ -3,7 +3,7 @@
   "id": "enchk",
   "version": "${mod_version}",
   "name": "Enchk",
-  "description": "Enchantment cracking",
+  "description": "A client-side mod for predicting and manipulating Enchanting Table results.",
   "contact": {
     "email": "tuhana.cat+modrinth@gmail.com",
     "homepage": "https://github.com/catuhana/Enchk",
