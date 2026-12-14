@@ -109,6 +109,8 @@ tasks {
     }
 
     jar {
+        archiveVersion.set("${project.version}+${libs.versions.minecraft.get()}")
+
         from(provider {
             includedLibrary.map { if (it.isDirectory) it else zipTree(it) }
         }) {
