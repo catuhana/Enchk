@@ -5,16 +5,18 @@ java = "25"
 kotlin = "2.5.0" # keep in sync with `fabric-language-kotlin`
 
 fabric-api = "0.169.4+26.4"
+fabric-language-kotlin = "1.14.4+kotlin.2.5.0"
 fabric-loader = "0.20.1"
 fabric-loom = "1.20.2"
-fabric-language-kotlin = "1.14.4+kotlin.2.5.0"
+
+minotaur = "2.10.0"
 
 [libraries]
 minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
 
 fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
-fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
 fabric-language-kotlin = { module = "net.fabricmc:fabric-language-kotlin", version.ref = "fabric-language-kotlin" }
+fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
 
 mcdev_annotations = { module = "com.demonwav.mcdev:annotations", version = "2.1.0" }
 
@@ -22,5 +24,6 @@ latticg = { module = "com.seedfinding:latticg", version = "1.07" }
 jspecify = { module = "org.jspecify:jspecify", version = "1.0.1" }
 
 [plugins]
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+minotaur = { id = "com.modrinth.minotaur", version.ref = "minotaur" }

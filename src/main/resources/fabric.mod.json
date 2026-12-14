@@ -1,15 +1,21 @@
 {
   "schemaVersion": 1,
   "id": "enchk",
+  "version": "${mod_version}",
   "name": "Enchk",
   "description": "Enchantment cracking",
-  "version": "${mod_version}",
-  "environment": "client",
-  "license": "LGPL-3.0-or-later",
-  "icon": "assets/enchk/icon.png",
+  "contact": {
+    "email": "tuhana.cat+modrinth@gmail.com",
+    "homepage": "https://github.com/catuhana/Enchk",
+    "issues": "https://github.com/catuhana/Enchk/issues",
+    "sources": "git+https://github.com/catuhana/Enchk"
+  },
   "authors": [
     "tuhana"
   ],
+  "license": "LGPL-3.0-or-later",
+  "icon": "assets/enchk/icon.png",
+  "environment": "client",
   "entrypoints": {
     "client": [
       {
@@ -18,12 +24,8 @@
       }
     ]
   },
-  "depends": {
-    "minecraft": "~${minecraft_version}",
-    "java": ">=${java_version}",
-    "fabricloader": ">=${loader_version}",
-    "fabric-api": "*",
-    "fabric-language-kotlin": ">=${fabric_kotlin_version}"
+  "languageAdapters": {
+    "kotlin": "net.fabricmc.language.kotlin.KotlinAdapter"
   },
   "mixins": [
     {
@@ -31,5 +33,12 @@
       "environment": "client"
     }
   ],
-  "accessWidener": "enchk.classtweaker"
+  "accessWidener": "enchk.classtweaker",
+  "depends": {
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}",
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=${fabric_kotlin_version}"
+  }
 }
