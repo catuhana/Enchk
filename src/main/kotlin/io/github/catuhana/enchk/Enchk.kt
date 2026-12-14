@@ -21,6 +21,7 @@ object Enchk : ClientModInitializer {
         ClientTickDispatcher.register()
         EnchkActions.register()
         ServerRoundTrip.register()
+
         PlayerRng.registerEvents()
         EnchantmentCracker.registerEvents()
         ServerBrand.registerEvents()

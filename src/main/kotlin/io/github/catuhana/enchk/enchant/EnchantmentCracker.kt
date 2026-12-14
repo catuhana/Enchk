@@ -91,7 +91,6 @@ object EnchantmentCracker {
     private var unexpectedRngHandler: ((RngCallType) -> Unit)? = null
     private var isThrowingItems = false
 
-    // Auto-sampling debounce state for EnchantmentMenu data bursts
     private var pendingAutoSampleMenu: EnchantmentMenu? = null
     private var autoSampleSettleTicks = 0
     private var lastSampledSignature: TableSignature? = null
@@ -108,6 +107,7 @@ object EnchantmentCracker {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is TableSignature) return false
+
             return containerId == other.containerId
                     && power == other.power
                     && maskedSeed == other.maskedSeed
@@ -119,12 +119,14 @@ object EnchantmentCracker {
 
         override fun hashCode(): Int {
             var result = containerId
+
             result = 31 * result + power
             result = 31 * result + maskedSeed
             result = 31 * result + stack.item.hashCode()
             result = 31 * result + costs.contentHashCode()
             result = 31 * result + clues.contentHashCode()
             result = 31 * result + levels.contentHashCode()
+
             return result
         }
     }
@@ -170,6 +172,7 @@ object EnchantmentCracker {
         if (isSeedSlot) {
             checkXpSeedState(menu)
         }
+
         if (xpSeedState !is XpSeedState.Cracked) {
             pendingAutoSampleMenu = menu
             autoSampleSettleTicks = 1
@@ -179,13 +182,13 @@ object EnchantmentCracker {
     @JvmStatic
     fun addSeedInfoManual(level: Level?, menu: EnchantmentMenu) {
         if (level == null) return
+
         addSeedInfo(level, menu, automatic = false)
     }
 
-    // ===== XP Seed Cracking =====
-
     private fun checkXpSeedState(menu: EnchantmentMenu) {
         val state = xpSeedState
+
         if (state is XpSeedState.Uncracked) return
 
         val expectedBits = menu.enchantmentSeed and XP_SEED_MASK
@@ -203,19 +206,25 @@ object EnchantmentCracker {
 
     private fun tickAutoSample(client: Minecraft) {
         val menu = pendingAutoSampleMenu ?: return
+
         if (autoSampleSettleTicks > 0) {
             autoSampleSettleTicks--
+
             return
         }
+
         pendingAutoSampleMenu = null
 
         val player = client.player ?: return
         val level = client.level ?: return
+
         if (player.containerMenu !== menu) return
+
         if (xpSeedState is XpSeedState.Cracked) return
 
         val tablePos = enchantingTablePos ?: return
         val stack = menu.getSlot(0).item
+
         if (stack.isEmpty || !stack.isEnchantable) return
 
         val power = getEnchantPower(level, tablePos)
@@ -228,7 +237,9 @@ object EnchantmentCracker {
             clues = menu.enchantClue.copyOf(),
             levels = menu.levelClue.copyOf()
         )
+
         if (signature == lastSampledSignature) return
+
         lastSampledSignature = signature
 
         addSeedInfo(level, menu, automatic = true)
@@ -251,6 +262,7 @@ object EnchantmentCracker {
 
         val candidates: IntArray = when (val state = xpSeedState) {
             is XpSeedState.Cracking -> state.candidates
+
             XpSeedState.Uncracked -> {
                 val lowBits = menu.enchantmentSeed and XP_SEED_MASK
                 IntArray(65_536) { highBits -> (highBits shl 16) or lowBits }
@@ -290,6 +302,7 @@ object EnchantmentCracker {
                     Logger.debug("Auto-sampling produced 0 XP seed candidates; ignoring potential partial packet update")
                 } else {
                     xpSeedState = XpSeedState.Uncracked
+
                     Logger.warn(
                         "Invalid enchantment seed information. Has the server got unknown mods, is there a desync, or is the client bugged?"
                     )
@@ -298,7 +311,9 @@ object EnchantmentCracker {
 
             1 -> {
                 val crackedSeed = matching.getInt(0)
+
                 xpSeedState = XpSeedState.Cracked(crackedSeed)
+
                 onXpSeedCracked(crackedSeed)
             }
 
@@ -323,9 +338,11 @@ object EnchantmentCracker {
 
         for (slot in 0 until SLOT_COUNT) {
             var cost = EnchantmentHelper.getEnchantmentCost(rand, slot, power, itemToEnchant)
+
             if (cost < slot + 1) {
                 cost = 0
             }
+
             if (cost != actualCosts[slot]) {
                 return false
             }
@@ -371,15 +388,18 @@ object EnchantmentCracker {
 
             is PlayerCrackState.EnchCracking2 -> {
                 val firstXpSeed = playerState.firstXpSeed
+
                 val max1 = firstXpSeed.toUInt().toLong() + 1L
                 val min1 = firstXpSeed.toUInt().toLong()
                 val max2 = xpSeed.toUInt().toLong() + 1L
+
                 val a = (24667315L * max1 + 18218081L * max2) shr 32
                 val b = (-4824621L * min1 + 7847617L * max2) shr 32
 
                 var seed = (7847617L * a - 18218081L * b) and PlayerRng.MASK
                 var valid = (seed ushr 16).toInt() == firstXpSeed
                 seed = (seed * PlayerRng.MULTIPLIER + PlayerRng.ADDEND) and PlayerRng.MASK
+
                 if ((seed ushr 16).toInt() != xpSeed) {
                     valid = false
                 }
@@ -388,6 +408,7 @@ object EnchantmentCracker {
                     PlayerRng.setCracked(seed)
                 } else {
                     PlayerRng.resetSilently()
+
                     Logger.warn(
                         "Invalid player RNG information from consecutive XP seeds. Has the server got unknown mods, is there a desync, or has an operator used /give?"
                     )
@@ -403,19 +424,23 @@ object EnchantmentCracker {
             if (!isThrowingItems) {
                 unexpectedRngHandler?.invoke(event.type)
             }
+
             return
         }
 
         when (val playerState = PlayerRng.state) {
             is PlayerCrackState.Cracked -> {
                 val nextXpSeed = PlayerRng.peekNextInt(playerState.seed)
+
                 xpSeedState = XpSeedState.Cracked(nextXpSeed)
                 event.maintained = true
             }
 
             is PlayerCrackState.HalfCracked -> {
                 xpSeedState = XpSeedState.Uncracked
+
                 PlayerRng.updateState(PlayerCrackState.EnchCracking2(playerState.firstXpSeed))
+
                 event.maintainedEvenIfUnknown = true
             }
 
@@ -423,7 +448,9 @@ object EnchantmentCracker {
             PlayerCrackState.EnchCracking1,
             is PlayerCrackState.EnchCracking2 -> {
                 xpSeedState = XpSeedState.Uncracked
+
                 PlayerRng.updateState(PlayerCrackState.EnchCracking1)
+
                 event.maintainedEvenIfUnknown = true
             }
 
@@ -435,8 +462,6 @@ object EnchantmentCracker {
         expectedSlot = null
         waitingForDummyEnchant?.complete(Unit)
     }
-
-    // ===== Enchantment Manipulation & Simulation =====
 
     fun manipulate(
         stack: ItemStack,
@@ -454,6 +479,7 @@ object EnchantmentCracker {
                     .append(" ")
                     .append(Chat.syncButton())
             )
+
             return false
         }
 
@@ -478,10 +504,10 @@ object EnchantmentCracker {
         var preMatchedNoDummy: ManipulateResult? = null
 
         if (!simulate && playerSeed == null) {
-            // Check whether the already-cracked table XP seed matches before throwing items to sync.
             if (crackedXpSeed != null) {
                 preMatchedNoDummy = search(stack, filters, null, crackedXpSeed, enchantmentRegistry)
             }
+
             if (preMatchedNoDummy == null) {
                 playerSeed = SeedCracker.crackInline() ?: return
             }
@@ -505,6 +531,7 @@ object EnchantmentCracker {
 
         coroutineScope {
             var workJob: Job? = null
+
             if (!simulate) {
                 unexpectedRngHandler = { callType ->
                     if (unexpectedDuringRun == null) {
@@ -521,6 +548,7 @@ object EnchantmentCracker {
 
                     if (result == null) {
                         Chat.sendError("enchk.commands.subcommand.enchant.failed")
+
                         if (PlayerRng.state !is PlayerCrackState.Cracked) {
                             Chat.sendFeedback(
                                 Component.translatable("enchk.commands.subcommand.enchant.help.uncrackedPlayerSeed")
@@ -529,6 +557,7 @@ object EnchantmentCracker {
                                     .append(Chat.syncButton())
                             )
                         }
+
                         return@launch
                     }
 
@@ -589,6 +618,7 @@ object EnchantmentCracker {
                                         "enchk.commands.subcommand.enchant.unexpectedCall",
                                         outcome.callType.resetMessage
                                     )
+
                                     return@launch
                                 }
 
@@ -598,11 +628,13 @@ object EnchantmentCracker {
 
                         val dummyDone = CompletableDeferred<Unit>()
                         waitingForDummyEnchant = dummyDone
+
                         try {
                             Chat.sendFeedback(
                                 Component.translatable("enchk.enchant.insn.dummy")
                                     .withStyle(ChatFormatting.YELLOW)
                             )
+
                             dummyDone.await()
                         } finally {
                             if (waitingForDummyEnchant === dummyDone) {
@@ -630,6 +662,7 @@ object EnchantmentCracker {
                                         .withStyle(ChatFormatting.WHITE)
                                 )
                         )
+
                         expectedBookshelves = result.bookshelves
                         expectedSlot = result.slot
                     }
@@ -657,6 +690,7 @@ object EnchantmentCracker {
     ): ManipulateResult? = withContext(Dispatchers.Default) {
         val startThrow = if (crackedXpSeed != null) ManipulateResult.NO_DUMMY else 0
         val endThrow = if (playerSeed != null) MAX_ITEM_THROWS else 0
+
         if (startThrow >= endThrow) return@withContext null
 
         val reservedCores = if (Minecraft.getInstance().hasSingleplayerServer()) 2 else 1
@@ -674,11 +708,14 @@ object EnchantmentCracker {
 
                     while (true) {
                         ensureActive()
+
                         val chunkStart = nextChunk.getAndAdd(SEARCH_CHUNK_SIZE)
                         val currentBest = bestResult.get()
+
                         if (chunkStart >= endThrow || (currentBest != null && chunkStart >= currentBest.itemThrows)) {
                             break
                         }
+
                         val chunkEnd = min(chunkStart + SEARCH_CHUNK_SIZE, endThrow)
 
                         var currentPlayerSeed = if (playerSeed != null) {
@@ -690,13 +727,16 @@ object EnchantmentCracker {
                         for (times in chunkStart until chunkEnd) {
                             val bestNow = bestResult.get()
                             if (bestNow != null && times >= bestNow.itemThrows) break
+
                             ensureActive()
 
                             val xpSeed = if (times == ManipulateResult.NO_DUMMY) {
                                 crackedXpSeed ?: continue
                             } else {
                                 val nextXp = PlayerRng.peekNextInt(currentPlayerSeed)
+
                                 currentPlayerSeed = PlayerRng.advanceSeed(currentPlayerSeed, 4L)
+
                                 nextXp
                             }
 
@@ -713,6 +753,7 @@ object EnchantmentCracker {
                                 bestResult.updateAndGet { prev ->
                                     if (prev == null || match.itemThrows < prev.itemThrows) match else prev
                                 }
+
                                 break
                             }
                         }
@@ -735,16 +776,20 @@ object EnchantmentCracker {
     ): ManipulateResult? {
         for (bookshelves in MIN_BOOKSHELVES..MAX_BOOKSHELVES) {
             rand.setSeed(xpSeed.toLong())
+
             for (slot in 0 until SLOT_COUNT) {
                 var level = EnchantmentHelper.getEnchantmentCost(rand, slot, bookshelves, stack)
+
                 if (level < slot + 1) {
                     level = 0
                 }
+
                 enchantLevels[slot] = level
             }
 
             for (slot in 0 until SLOT_COUNT) {
                 val level = enchantLevels[slot]
+
                 if (level !in MIN_LEVEL..MAX_LEVEL) continue
 
                 val enchantments = getEnchantmentList(enchantmentRegistry, rand, xpSeed, stack, slot, level)
@@ -753,6 +798,7 @@ object EnchantmentCracker {
                 }
             }
         }
+
         return null
     }
 
@@ -761,10 +807,10 @@ object EnchantmentCracker {
         enchantmentRegistry: Registry<Enchantment>,
         enchantCommand: String?
     ) {
-        val sep = Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY)
+        val separator = Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY)
         val message = Component.translatable("enchk.enchant.match.header")
             .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
-            .append(sep)
+            .append(separator)
 
         if (result.itemThrows == ManipulateResult.NO_DUMMY) {
             message.append(
@@ -781,23 +827,24 @@ object EnchantmentCracker {
             )
         }
 
-        message.append(sep)
+        message.append(separator)
             .append(
                 Component.translatable("enchk.enchant.match.bookshelves", result.bookshelves)
                     .withStyle(ChatFormatting.WHITE)
             )
-            .append(sep)
+            .append(separator)
             .append(
                 Component.translatable("enchk.enchant.match.slot", result.slot + 1)
                     .withStyle(ChatFormatting.WHITE)
             )
 
-        val sorted = ArrayList(result.enchantments)
-        sortIntoTooltipOrder(enchantmentRegistry, sorted)
-        for (ench in sorted) {
+        val sortedEnchantments = ArrayList(result.enchantments)
+        sortIntoTooltipOrder(enchantmentRegistry, sortedEnchantments)
+
+        for (enchantment in sortedEnchantments) {
             message.append("\n")
                 .append(Component.literal("  - ").withStyle(ChatFormatting.DARK_GRAY))
-                .append(formatEnchantment(ench))
+                .append(formatEnchantment(enchantment))
         }
 
         if (enchantCommand != null) {
@@ -807,9 +854,9 @@ object EnchantmentCracker {
         Chat.sendFeedback(message)
     }
 
-    internal fun formatEnchantment(ench: EnchantmentInstance): Component {
-        val base = Enchantment.getFullname(ench.enchantment(), ench.level)
-        return if (ench.enchantment().`is`(EnchantmentTags.CURSE)) {
+    internal fun formatEnchantment(enchantmentInstance: EnchantmentInstance): Component {
+        val base = Enchantment.getFullname(enchantmentInstance.enchantment(), enchantmentInstance.level)
+        return if (enchantmentInstance.enchantment().`is`(EnchantmentTags.CURSE)) {
             base
         } else {
             base.copy().withStyle(ChatFormatting.WHITE)
@@ -831,15 +878,15 @@ object EnchantmentCracker {
         Chat.setOverlay(bar)
     }
 
-    // ===== Enchanting Simulation Helpers =====
-
     internal fun getEnchantPower(level: Level, tablePos: BlockPos): Int {
         var power = 0
+
         for (offset in EnchantingTableBlock.BOOKSHELF_OFFSETS) {
             if (EnchantingTableBlock.isValidBookShelf(level, tablePos, offset)) {
                 power++
             }
         }
+
         return power
     }
 
@@ -859,9 +906,11 @@ object EnchantmentCracker {
             level,
             StreamSupport.stream(tag.spliterator(), false)
         )
+
         if (stack.`is`(Items.BOOK) && list.size > 1) {
             list.removeAt(rand.nextInt(list.size))
         }
+
         return list
     }
 
@@ -874,15 +923,18 @@ object EnchantmentCracker {
                 val rand = RandomSource.create()
                 val stack = menu.getSlot(0).item
                 val cost = menu.costs[slot]
+
                 ArrayList(getEnchantmentList(enchantmentRegistry, rand, state.xpSeed, stack, slot, cost))
             }
 
             else -> {
                 val clueId = menu.enchantClue[slot]
+
                 if (clueId == -1) {
                     null
                 } else {
                     val enchantment = enchantmentRegistry.asHolderIdMap().byId(clueId) ?: return null
+
                     mutableListOf(EnchantmentInstance(enchantment, menu.levelClue[slot]))
                 }
             }
@@ -896,9 +948,11 @@ object EnchantmentCracker {
         val tooltipOrder = enchantmentRegistry.getTagOrEmpty(EnchantmentTags.TOOLTIP_ORDER)
         val indexMap = Object2IntOpenHashMap<Holder<Enchantment>>()
         var index = 0
-        for (ench in tooltipOrder) {
-            indexMap.put(ench, index++)
+
+        for (enchantment in tooltipOrder) {
+            indexMap.put(enchantment, index++)
         }
+
         list.sortBy { indexMap.getInt(it.enchantment()) }
     }
 }

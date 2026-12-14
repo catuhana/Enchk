@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture
 
 internal abstract class FilterParser<T : EnchantmentFilters>(
     protected val reader: StringReader,
-    protected val enchantingTable: EnchantingTable,
+    private val enchantingTable: EnchantingTable,
     protected val stack: ItemStack?
 ) {
     private var suggestStart = reader.cursor
@@ -31,6 +31,7 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
     abstract fun parse(): T
 
     fun suggestions(builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
+        // Could use `runCatching` here, but it would ignore all errors.
         try {
             parse()
         } catch (_: CommandSyntaxException) {
@@ -41,6 +42,7 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
 
     protected fun readEnchantment(): Holder<Enchantment> {
         val start = reader.cursor
+
         val id = Identifier.read(reader)
         val key = ResourceKey.create(Registries.ENCHANTMENT, id)
         val enchantment = enchantingTable.getEnchantment(key).orElseThrow {
@@ -58,11 +60,13 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
 
     protected fun readLevel(enchantment: Holder<Enchantment>): Int {
         val start = reader.cursor
+
         val level = reader.readInt()
         val def = enchantment.value()
 
         if (level !in def.minLevel..def.maxLevel) {
             reader.cursor = start
+
             throw BAD_LEVEL.createWithContext(reader, level)
         }
 
@@ -71,6 +75,7 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
 
     protected fun levelsFor(enchantment: Holder<Enchantment>): Set<Int> {
         val def = enchantment.value()
+
         return if (stack != null)
             enchantingTable.obtainableLevels(enchantment, stack)
         else
@@ -142,16 +147,19 @@ internal class ExactEnchantmentsParser(
             expect { suggestEnchantments { wanted.canAdd(it) } }
 
             val start = reader.cursor
+
             val enchantment = readEnchantment()
             val key = enchantment.keyOrThrow()
 
             if (wanted.keys.any { it.keyOrThrow() == key }) {
                 reader.cursor = start
+
                 throw DUPLICATE_ENCHANTMENT.createWithContext(reader)
             }
 
             wanted.keys.firstOrNull { !Enchantment.areCompatible(it, enchantment) }?.let { existing ->
                 reader.cursor = start
+
                 throw INCOMPATIBLE_ENCHANTMENTS.createWithContext(
                     reader,
                     key.identifier(),
@@ -182,24 +190,32 @@ internal class EnchantmentClausesParser(
 
         do {
             expect { suggestStrings(CLAUSE_KEYWORDS) }
+
             val negated = readKeyword() == WITHOUT
 
             space()
             expect { suggestEnchantments { clauses.canSuggest(it, negated) } }
 
-            val enchStart = reader.cursor
+            val enchantmentStart = reader.cursor
+
             val enchantment = readEnchantment()
             val key = enchantment.keyOrThrow()
 
             if (!negated) {
                 if (clauses.any { !it.negated && it.key == key }) {
-                    reader.cursor = enchStart
+                    reader.cursor = enchantmentStart
+
                     throw DUPLICATE_ENCHANTMENT.createWithContext(reader)
                 }
 
-                clauses.firstOrNull { !it.negated && !Enchantment.areCompatible(it.enchantment, enchantment) }
+                clauses.firstOrNull { (val enchantment, val negated) ->
+                    !negated && !Enchantment.areCompatible(
+                        enchantment, enchantment
+                    )
+                }
                     ?.let { existing ->
-                        reader.cursor = enchStart
+                        reader.cursor = enchantmentStart
+
                         throw INCOMPATIBLE_ENCHANTMENTS.createWithContext(
                             reader,
                             key.identifier(),
@@ -209,7 +225,8 @@ internal class EnchantmentClausesParser(
             }
 
             if (clauses.hasNoValidLevel(enchantment, negated)) {
-                reader.cursor = enchStart
+                reader.cursor = enchantmentStart
+
                 throw CONFLICTING_CLAUSES.createWithContext(reader)
             }
 
@@ -225,6 +242,7 @@ internal class EnchantmentClausesParser(
             val clause = EnchantmentClause(enchantment, level, negated)
             if (clauses.any { it.conflictsWith(clause) }) {
                 reader.cursor = levelStart
+
                 throw CONFLICTING_CLAUSES.createWithContext(reader)
             }
 
@@ -236,10 +254,12 @@ internal class EnchantmentClausesParser(
 
     private fun readKeyword(): String {
         val start = reader.cursor
+
         val keyword = reader.readUnquotedString()
 
         if (keyword !in CLAUSE_KEYWORDS) {
             reader.cursor = start
+
             throw UNKNOWN_KEYWORD.createWithContext(reader, keyword)
         }
 

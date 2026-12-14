@@ -35,7 +35,9 @@ object Chat {
 
     fun setOverlay(message: Component, durationTicks: Int? = null) {
         val hud = Minecraft.getInstance().gui.hud
+
         hud.setOverlayMessage(message, false)
+
         if (durationTicks != null) {
             hud.overlayMessageTime = durationTicks
         }

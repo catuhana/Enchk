@@ -107,11 +107,14 @@ object SeedCracker {
 
                 if (seeds.size == 1) {
                     val seed = seeds[0]
+
                     PlayerRng.setCracked(seed)
+
                     val seedHover = Component.translatable(
                         "enchk.commands.subcommand.sync.success.seed",
-                        Component.literal(seed.toString(16)).withStyle(ChatFormatting.LIGHT_PURPLE)
+                        Component.literal("%012X".format(seed)).withStyle(ChatFormatting.LIGHT_PURPLE)
                     ).withStyle(ChatFormatting.GRAY)
+
                     Chat.sendFeedback(
                         Chat.withHover(
                             Component.translatable("enchk.commands.subcommand.sync.success")
@@ -124,6 +127,7 @@ object SeedCracker {
                             seedHover
                         )
                     )
+
                     return seed
                 }
             }
@@ -131,6 +135,7 @@ object SeedCracker {
             PlayerRng.resetSilently()
             Chat.sendError("enchk.commands.subcommand.sync.failed")
             Chat.sendHelp("enchk.commands.subcommand.sync.failed.help")
+
             return null
         } finally {
             if (PlayerRng.state is PlayerCrackState.Cracking) {

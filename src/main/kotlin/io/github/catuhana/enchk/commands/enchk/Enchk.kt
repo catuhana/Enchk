@@ -5,5 +5,5 @@ import io.github.catuhana.enchk.commands.enchk.enchant.Enchant
 import io.github.catuhana.enchk.commands.enchk.enchant.Simulate
 
 object Enchk : Command("enchk") {
-    override val subcommands: List<Command> = listOf(Sync, Enchant, Simulate, Cancel, Reset)
+    override val subcommands: List<Command> = listOf(Cancel, Enchant, Reset, Simulate, Sync)
 }

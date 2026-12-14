@@ -28,10 +28,12 @@ object EnchantableItemArgument : ClientArgumentType<ItemInput>() {
     override fun StringReader.parse(context: SuggestionContext): ItemInput {
         val start = cursor
         val item = ItemArgument.INSTANCE.parse(this, context)
+
         val enchantingTable = EnchantingTable.of(context.holderLookups())
 
         if (!enchantingTable.isEnchantable(item.toStack())) {
             cursor = start
+
             throw NOT_ENCHANTABLE.createWithContext(this, item.item().keyOrThrow().identifier())
         }
 
@@ -46,6 +48,7 @@ object EnchantableItemArgument : ClientArgumentType<ItemInput>() {
             return vanilla.listSuggestions(context, this)
 
         val enchantingTable = EnchantingTable.of(source.holderLookups())
+
         return suggestResources(enchantingTable.enchantableItems.map { it.key().identifier() })
     }
 }

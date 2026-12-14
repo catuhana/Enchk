@@ -10,10 +10,6 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 
-/**
- * [CoroutineDispatcher] that executes continuations on the Minecraft client thread
- * at the end of each client tick.
- */
 object ClientTickDispatcher : CoroutineDispatcher() {
     private val pending = ConcurrentLinkedQueue<Runnable>()
     private val nextTickWaiters = mutableListOf<CancellableContinuation<Unit>>()
@@ -26,29 +22,27 @@ object ClientTickDispatcher : CoroutineDispatcher() {
         pending.add(block)
     }
 
-    /**
-     * Suspends the current coroutine until the next client tick finishes.
-     */
     suspend fun awaitNextTick() = suspendCancellableCoroutine { cont ->
+        val minecraft = Minecraft.getInstance()
+
         val registerWaiter = {
             if (cont.isActive) {
                 nextTickWaiters.add(cont)
+
                 cont.invokeOnCancellation {
-                    val mc = Minecraft.getInstance()
-                    if (mc.isSameThread) {
+                    if (minecraft.isSameThread) {
                         nextTickWaiters.remove(cont)
                     } else {
-                        mc.execute { nextTickWaiters.remove(cont) }
+                        minecraft.execute { nextTickWaiters.remove(cont) }
                     }
                 }
             }
         }
 
-        val mc = Minecraft.getInstance()
-        if (mc.isSameThread) {
+        if (minecraft.isSameThread) {
             registerWaiter()
         } else {
-            mc.execute(registerWaiter)
+            minecraft.execute(registerWaiter)
         }
     }
 

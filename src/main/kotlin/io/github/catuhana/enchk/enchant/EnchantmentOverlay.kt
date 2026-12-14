@@ -6,33 +6,34 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.components.Tooltip
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
+import net.minecraft.util.CommonColors
 import net.minecraft.world.inventory.EnchantmentMenu
 
 object EnchantmentOverlay {
-    private const val PANEL_WIDTH: Int = 147
-    private const val PANEL_HEIGHT: Int = 166
+    private const val PANEL_WIDTH: Int = RecipeBookComponent.IMAGE_WIDTH
+    private const val PANEL_HEIGHT: Int = RecipeBookComponent.IMAGE_HEIGHT
     private const val PANEL_GAP: Int = 4
     private const val MIN_SCREEN_WIDTH: Int = 379
-    private const val BOX_WIDTH: Int = PANEL_WIDTH - 14
-    private const val ROW_WIDTH: Int = BOX_WIDTH - 8
+    private const val PANEL_PADDING: Int = 7
+    private const val BOX_BORDER: Int = 3
+    private const val BOX_INNER_PADDING: Int = 6
+    private const val BOX_WIDTH: Int = PANEL_WIDTH - PANEL_PADDING * 2
+    private const val ROW_WIDTH: Int = BOX_WIDTH - BOX_INNER_PADDING * 2
     const val TOGGLE_WIDTH: Int = 20
     const val TOGGLE_HEIGHT: Int = 18
     const val CHECK_BUTTON_WIDTH: Int = BOX_WIDTH
     const val CHECK_BUTTON_HEIGHT: Int = 18
 
-    private const val PANEL_BG: Int = 0xFFC6C6C6.toInt()
-    private const val PANEL_BORDER: Int = 0xFF000000.toInt()
-    private const val PANEL_HIGHLIGHT: Int = 0xFFFFFFFF.toInt()
-    private const val PANEL_SHADOW: Int = 0xFF555555.toInt()
-    private const val PANEL_TITLE_COLOUR: Int = 0xFF404040.toInt()
-    private const val RECESSED_BG: Int = 0xFF3B3B3B.toInt()
-    private const val RECESSED_SHADOW: Int = 0xFF1E1E1E.toInt()
-    private const val TEXT_WHITE: Int = 0xFFFFFFFF.toInt()
+    private val PANEL_SPRITE: Identifier = Identifier.withDefaultNamespace("recipe_book/overlay_recipe")
+    private val BOX_SPRITE: Identifier = Identifier.withDefaultNamespace("container/inventory/effect_background")
 
     @JvmStatic
     var isPanelOpen: Boolean = false
@@ -41,6 +42,7 @@ object EnchantmentOverlay {
     @JvmStatic
     fun togglePanel(): Boolean {
         isPanelOpen = !isPanelOpen
+
         return isPanelOpen
     }
 
@@ -80,10 +82,10 @@ object EnchantmentOverlay {
         )
 
     @JvmStatic
-    fun checkCluesButtonX(tableLeftPos: Int): Int = panelLeft(tableLeftPos) + 7
+    fun checkCluesButtonX(tableLeftPos: Int): Int = panelLeft(tableLeftPos) + PANEL_PADDING
 
     @JvmStatic
-    fun checkCluesButtonY(tableTopPos: Int): Int = tableTopPos + PANEL_HEIGHT - CHECK_BUTTON_HEIGHT - 7
+    fun checkCluesButtonY(tableTopPos: Int): Int = tableTopPos + PANEL_HEIGHT - CHECK_BUTTON_HEIGHT - PANEL_PADDING
 
     @JvmStatic
     fun shouldShowCheckCluesButton(screenWidth: Int): Boolean =
@@ -99,10 +101,13 @@ object EnchantmentOverlay {
     ): Boolean {
         val toggleX = toggleButtonX(screenWidth, tableLeftPos)
         val toggleY = toggleButtonY(tableTopPos)
+
         if (mouseX >= toggleX && mouseX < toggleX + TOGGLE_WIDTH && mouseY >= toggleY && mouseY < toggleY + TOGGLE_HEIGHT) {
             return true
         }
+
         if (!canShowPanel(screenWidth)) return false
+
         val left = panelLeft(tableLeftPos)
         return mouseX >= left && mouseX < left + PANEL_WIDTH && mouseY >= tableTopPos && mouseY < tableTopPos + PANEL_HEIGHT
     }
@@ -110,24 +115,28 @@ object EnchantmentOverlay {
     @JvmStatic
     fun buildSlotTooltip(menu: EnchantmentMenu, slotIndex: Int, player: LocalPlayer?): Tooltip? {
         if (player == null || !EnchantmentCracker.isXpSeedCracked()) return null
+
         val cost = menu.costs[slotIndex]
+
         if (cost <= 0) return null
 
-        val predicted = EnchantmentCracker.getEnchantmentsInTable(slotIndex, menu) ?: return null
-        if (predicted.isEmpty()) return null
+        val predictedEnchantments = EnchantmentCracker.getEnchantmentsInTable(slotIndex, menu) ?: return null
+        if (predictedEnchantments.isEmpty()) return null
 
         val registry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-        EnchantmentCracker.sortIntoTooltipOrder(registry, predicted)
+        EnchantmentCracker.sortIntoTooltipOrder(registry, predictedEnchantments)
 
         val lines = mutableListOf<Component>()
         lines.add(Component.translatable("enchk.panel.tooltip.guaranteed").withStyle(ChatFormatting.LIGHT_PURPLE))
-        for (ench in predicted) {
-            lines.add(EnchantmentCracker.formatEnchantment(ench))
+        for (enchantment in predictedEnchantments) {
+            lines.add(EnchantmentCracker.formatEnchantment(enchantment))
         }
 
         if (!player.hasInfiniteMaterials()) {
             lines.add(CommonComponents.EMPTY)
+
             val lapisCost = slotIndex + 1
+
             if (player.experienceLevel < cost) {
                 lines.add(
                     Component.translatable("container.enchant.level.requirement", cost)
@@ -136,6 +145,7 @@ object EnchantmentOverlay {
             } else {
                 val lapisKey = if (lapisCost == 1) "container.enchant.lapis.one" else "container.enchant.lapis.many"
                 val levelKey = if (lapisCost == 1) "container.enchant.level.one" else "container.enchant.level.many"
+
                 lines.add(
                     Component.translatable(lapisKey, lapisCost)
                         .withStyle(if (menu.goldCount >= lapisCost) ChatFormatting.GRAY else ChatFormatting.RED)
@@ -163,16 +173,15 @@ object EnchantmentOverlay {
 
         val panelX = panelLeft(tableLeftPos)
 
-        drawVanillaPanel(graphics, panelX, tableTopPos)
+        graphics.blitSprite(GuiPipeline.TEXTURED, PANEL_SPRITE, panelX, tableTopPos, PANEL_WIDTH, PANEL_HEIGHT)
 
-        // Header row: vanilla dark-grey title + [?] seed hover badge
         val title = Component.translatable("enchk.panel.title")
-        graphics.text(font, title, panelX + 8, tableTopPos + 6, PANEL_TITLE_COLOUR, false)
+        graphics.text(font, title, panelX + 8, tableTopPos + 6, CommonColors.DARK_GRAY, false)
 
         val xpState = EnchantmentCracker.xpSeedState
         val helpLabel = Component.literal("[?]")
         val helpW = font.width(helpLabel)
-        val helpX = panelX + PANEL_WIDTH - 8 - helpW
+        val helpX = panelX + PANEL_WIDTH - 8 - helpW + 1
         val helpY = tableTopPos + 6
         val mouseX = graphics.mouseX()
         val mouseY = graphics.mouseY()
@@ -182,31 +191,47 @@ object EnchantmentOverlay {
             helpLabel,
             helpX,
             helpY,
-            if (hoveringHelp) 0xFF7A28A8.toInt() else PANEL_SHADOW,
+            if (hoveringHelp) CommonColors.BLACK else CommonColors.DARK_GRAY,
             false
         )
 
         if (hoveringHelp) {
-            val seedTip = when (xpState) {
+            val playerState = PlayerRng.state
+
+            val xpSeedTip = when (xpState) {
                 is XpSeedState.Cracked -> Component.translatable(
-                    "enchk.panel.seed.cracked",
+                    "enchk.panel.seed.xp.cracked",
                     Component.literal("%08X".format(xpState.xpSeed)).withStyle(ChatFormatting.LIGHT_PURPLE)
                 ).withStyle(ChatFormatting.GRAY)
 
                 is XpSeedState.Cracking -> Component.translatable(
-                    "enchk.panel.seed.narrowing",
+                    "enchk.panel.seed.xp.narrowing",
                     Component.literal(xpState.candidates.size.toString()).withStyle(ChatFormatting.YELLOW)
                 ).withStyle(ChatFormatting.GRAY)
 
-                XpSeedState.Uncracked -> Component.translatable("enchk.panel.seed.uncracked")
+                XpSeedState.Uncracked -> Component.translatable(
+                    if (playerState is PlayerCrackState.Cracked) {
+                        "enchk.panel.seed.xp.uncrackedWithPlayer"
+                    } else {
+                        "enchk.panel.seed.xp.uncracked"
+                    }
+                ).withStyle(ChatFormatting.GRAY)
+            }
+            val playerSeedTip = when (playerState) {
+                is PlayerCrackState.Cracked -> Component.translatable(
+                    "enchk.panel.seed.player.cracked",
+                    Component.literal("%012X".format(playerState.seed)).withStyle(ChatFormatting.LIGHT_PURPLE)
+                ).withStyle(ChatFormatting.GRAY)
+
+                else -> Component.translatable("enchk.panel.seed.player.uncracked")
                     .withStyle(ChatFormatting.GRAY)
             }
-            graphics.setComponentTooltipForNextFrame(font, listOf(seedTip), mouseX, mouseY)
+
+            graphics.setComponentTooltipForNextFrame(font, listOf(xpSeedTip, playerSeedTip), mouseX, mouseY)
         }
 
-        // Status recessed box
-        val boxX = panelX + 7
-        val statusY = tableTopPos + 17
+        val boxX = panelX + PANEL_PADDING
+        val statusY = tableTopPos + 18
 
         val tablePos = EnchantmentCracker.enchantingTablePos
         val expectedBookshelves = EnchantmentCracker.expectedBookshelves
@@ -231,14 +256,15 @@ object EnchantmentOverlay {
         }
 
         val statusRows = 2 + (if (actualBookshelves != null) 1 else 0) + (if (bookshelfMismatchHint != null) 1 else 0)
-        val statusH = 6 + statusRows * 10
-        drawRecessedBox(graphics, boxX, statusY, statusH)
+        val statusH = BOX_INNER_PADDING * 2 + statusRows * 10 - 2
+        graphics.blitSprite(GuiPipeline.TEXTURED, BOX_SPRITE, boxX, statusY, BOX_WIDTH, statusH)
 
-        var rowY = statusY + 4
+        val statusInnerX = boxX + BOX_INNER_PADDING
+        var rowY = statusY + BOX_INNER_PADDING
         drawStatusRow(
             graphics,
             font,
-            boxX + 4,
+            statusInnerX,
             rowY,
             Component.translatable("enchk.panel.table").withStyle(ChatFormatting.GRAY),
             formatXpState(xpState)
@@ -248,7 +274,7 @@ object EnchantmentOverlay {
         drawStatusRow(
             graphics,
             font,
-            boxX + 4,
+            statusInnerX,
             rowY,
             Component.translatable("enchk.panel.player").withStyle(ChatFormatting.GRAY),
             formatPlayerState(PlayerRng.state)
@@ -267,7 +293,7 @@ object EnchantmentOverlay {
             drawStatusRow(
                 graphics,
                 font,
-                boxX + 4,
+                statusInnerX,
                 rowY,
                 Component.translatable("enchk.panel.bookshelves").withStyle(ChatFormatting.GRAY),
                 shelfValue
@@ -276,26 +302,31 @@ object EnchantmentOverlay {
         }
 
         if (bookshelfMismatchHint != null) {
-            graphics.text(font, bookshelfMismatchHint, boxX + 4, rowY, TEXT_WHITE, true)
+            graphics.text(font, bookshelfMismatchHint, statusInnerX, rowY, CommonColors.WHITE, true)
         }
 
-        // Predictions / Clues recessed box
+        // Predictions / Clues card
         val predY = statusY + statusH + 4
-        val bottomReserve = if (shouldShowCheckCluesButton(screenWidth)) CHECK_BUTTON_HEIGHT + 11 else 7
+        val bottomReserve = if (shouldShowCheckCluesButton(screenWidth)) CHECK_BUTTON_HEIGHT + 11 else PANEL_PADDING
         val predH = (tableTopPos + PANEL_HEIGHT - bottomReserve) - predY
         if (predH < 20) return
 
-        drawRecessedBox(graphics, boxX, predY, predH)
+        graphics.blitSprite(GuiPipeline.TEXTURED, BOX_SPRITE, boxX, predY, BOX_WIDTH, predH)
 
-        graphics.enableScissor(boxX + 2, predY + 2, boxX + BOX_WIDTH - 2, predY + predH - 2)
+        graphics.enableScissor(
+            boxX + BOX_BORDER,
+            predY + BOX_BORDER,
+            boxX + BOX_WIDTH - BOX_BORDER,
+            predY + predH - BOX_BORDER
+        )
         try {
-            val innerX = boxX + 4
-            var textY = predY + 4
+            val innerX = boxX + BOX_INNER_PADDING
+            var textY = predY + BOX_INNER_PADDING
 
             val heading = Component.translatable(
                 if (xpState is XpSeedState.Cracked) "enchk.panel.predicted" else "enchk.panel.clues"
             ).withStyle(ChatFormatting.LIGHT_PURPLE)
-            graphics.text(font, heading, innerX, textY, TEXT_WHITE, true)
+            graphics.text(font, heading, innerX, textY, CommonColors.WHITE, true)
             textY += 11
 
             val enchantmentRegistry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
@@ -310,7 +341,7 @@ object EnchantmentOverlay {
                     ROW_WIDTH
                 )
                 for (line in emptyLines) {
-                    graphics.text(font, line, innerX, textY, TEXT_WHITE, true)
+                    graphics.text(font, line, innerX, textY, CommonColors.WHITE, true)
                     textY += 10
                 }
             } else {
@@ -326,12 +357,12 @@ object EnchantmentOverlay {
                                 it.withStyle(ChatFormatting.GRAY)
                             }
                         }
-                    graphics.text(font, slotHeader, innerX, textY, TEXT_WHITE, true)
+                    graphics.text(font, slotHeader, innerX, textY, CommonColors.WHITE, true)
                     textY += 9
 
                     for (ench in list) {
                         val enchLine = EnchantmentCracker.formatEnchantment(ench)
-                        graphics.text(font, enchLine, innerX + 6, textY, TEXT_WHITE, true)
+                        graphics.text(font, enchLine, innerX + 6, textY, CommonColors.WHITE, true)
                         textY += 9
                     }
                     textY += 2
@@ -369,47 +400,8 @@ object EnchantmentOverlay {
         label: Component,
         value: Component
     ) {
-        graphics.text(font, label, x, y, TEXT_WHITE, true)
+        graphics.text(font, label, x, y, CommonColors.WHITE, true)
         val valueW = font.width(value)
-        graphics.text(font, value, x + ROW_WIDTH - valueW, y, TEXT_WHITE, true)
-    }
-
-    private fun drawVanillaPanel(graphics: GuiGraphicsExtractor, x: Int, y: Int) {
-        val w = PANEL_WIDTH
-        val h = PANEL_HEIGHT
-        // Main bevelled interior
-        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, PANEL_BG)
-
-        // Top & left 2px white highlight
-        graphics.fill(x + 2, y + 1, x + w - 2, y + 3, PANEL_HIGHLIGHT)
-        graphics.fill(x + 1, y + 2, x + 3, y + h - 2, PANEL_HIGHLIGHT)
-
-        // Bottom & right 2px dark shadow
-        graphics.fill(x + 2, y + h - 3, x + w - 2, y + h - 1, PANEL_SHADOW)
-        graphics.fill(x + w - 3, y + 2, x + w - 1, y + h - 2, PANEL_SHADOW)
-
-        // Bevel transition corner pixels
-        graphics.fill(x + w - 3, y + 1, x + w - 1, y + 3, PANEL_BG)
-        graphics.fill(x + 1, y + h - 3, x + 3, y + h - 1, PANEL_BG)
-
-        // Rounded 1px black outer border
-        graphics.fill(x + 2, y, x + w - 2, y + 1, PANEL_BORDER)
-        graphics.fill(x + 2, y + h - 1, x + w - 2, y + h, PANEL_BORDER)
-        graphics.fill(x, y + 2, x + 1, y + h - 2, PANEL_BORDER)
-        graphics.fill(x + w - 1, y + 2, x + w, y + h - 2, PANEL_BORDER)
-
-        // Inner corner pixels of rounded border
-        graphics.fill(x + 1, y + 1, x + 2, y + 2, PANEL_BORDER)
-        graphics.fill(x + w - 2, y + 1, x + w - 1, y + 2, PANEL_BORDER)
-        graphics.fill(x + 1, y + h - 2, x + 2, y + h - 1, PANEL_BORDER)
-        graphics.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, PANEL_BORDER)
-    }
-
-    private fun drawRecessedBox(graphics: GuiGraphicsExtractor, x: Int, y: Int, h: Int) {
-        graphics.fill(x, y, x + BOX_WIDTH, y + h, RECESSED_BG)
-        graphics.fill(x, y, x + BOX_WIDTH, y + 1, RECESSED_SHADOW)
-        graphics.fill(x, y, x + 1, y + h, RECESSED_SHADOW)
-        graphics.fill(x + 1, y + h - 1, x + BOX_WIDTH, y + h, PANEL_HIGHLIGHT)
-        graphics.fill(x + BOX_WIDTH - 1, y + 1, x + BOX_WIDTH, y + h, PANEL_HIGHLIGHT)
+        graphics.text(font, value, x + ROW_WIDTH - valueW + 1, y, CommonColors.WHITE, true)
     }
 }

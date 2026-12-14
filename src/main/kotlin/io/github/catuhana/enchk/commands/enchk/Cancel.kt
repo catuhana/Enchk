@@ -18,9 +18,11 @@ object Cancel : Command("cancel") {
                     Component.translatable("enchk.commands.subcommand.cancel.success", cancelled)
                         .withStyle(ChatFormatting.GRAY)
                 )
+
                 BrigadierCommand.SINGLE_SUCCESS
             } else {
                 Chat.sendError("enchk.commands.subcommand.cancel.none")
+
                 0
             }
         }

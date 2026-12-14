@@ -7,13 +7,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket
 
-/**
- * Suspends until the server has processed all previously sent packets by issuing
- * a `REQUEST_STATS` packet and awaiting the matching `ClientboundAwardStatsPacket`.
- */
 object ServerRoundTrip {
     private var nextSendId = 0L
     private var nextReceiveId = 0L
+
     private val pending = mutableMapOf<Long, CompletableDeferred<Unit>>()
 
     internal fun register() {
@@ -32,10 +29,12 @@ object ServerRoundTrip {
     fun onReceiveStats() {
         if (nextReceiveId == nextSendId) {
             Logger.warn("Received stats packet without a matching request")
+
             return
         }
 
         pending.remove(nextReceiveId)?.complete(Unit)
+
         nextReceiveId++
     }
 
@@ -43,6 +42,7 @@ object ServerRoundTrip {
     fun reset() {
         pending.values.forEach { it.cancel() }
         pending.clear()
+
         nextSendId = 0L
         nextReceiveId = 0L
     }
@@ -53,13 +53,17 @@ object ServerRoundTrip {
         }
 
         val deferred = CompletableDeferred<Unit>()
+
         val requestId = synchronized(this) {
             val id = nextSendId
+
             pending[id] = deferred
+
             id
         }
 
         connection.send(ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS))
+
         try {
             deferred.await()
         } finally {

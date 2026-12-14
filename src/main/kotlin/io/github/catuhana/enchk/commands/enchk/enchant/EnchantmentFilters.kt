@@ -36,6 +36,7 @@ data class EnchantmentClause(
 
         return when {
             !negated && !other.negated -> true
+
             negated && other.negated ->
                 level == other.level || level == EnchantmentLevel.Wildcard || other.level == EnchantmentLevel.Wildcard
 

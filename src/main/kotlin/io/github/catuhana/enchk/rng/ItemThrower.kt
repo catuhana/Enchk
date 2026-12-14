@@ -23,17 +23,15 @@ object ItemThrower {
     @JvmStatic
     fun onAddEntity(packet: ClientboundAddEntityPacket) {
         if (packet.type != EntityTypes.ITEM) return
+
         val handler = activeSpawnHandler ?: return
         val player = Minecraft.getInstance().player ?: return
+
         if (player.eyePosition.distanceToSqr(packet.x, packet.y, packet.z) > 1.0) return
 
         handler(packet)
     }
 
-    /**
-     * Throws [count] items at one item per client tick, verifying with a server round-trip
-     * that every throw was accepted and re-throwing any rejected items.
-     */
     suspend fun throwItems(
         count: Int,
         requireCrackedRng: Boolean = true,
@@ -61,6 +59,7 @@ object ItemThrower {
                     } else {
                         event.maintainedEvenIfUnknown = true
                     }
+
                     isOwnThrow = false
                 } else if (unexpectedCall == null) {
                     unexpectedCall = event.type
@@ -75,7 +74,7 @@ object ItemThrower {
 
             try {
                 workJob = launch {
-                    while (sent < count || confirmed < sent) {
+                    while (sent !in count..confirmed) {
                         val connection = Minecraft.getInstance().connection
                             ?: throw CancellationException("Disconnected from server")
 
@@ -98,9 +97,12 @@ object ItemThrower {
                                         if (reportedErrors.add(result)) {
                                             result.sendError()
                                         }
+
                                         outcome = ThrowOutcome.Failed(result)
+
                                         return@launch
                                     }
+
                                     onWaitingForItems()
                                 }
 
@@ -108,7 +110,9 @@ object ItemThrower {
                                     if (reportedErrors.add(result)) {
                                         result.sendError()
                                     }
+
                                     outcome = ThrowOutcome.Failed(result)
+
                                     return@launch
                                 }
                             }
@@ -116,17 +120,21 @@ object ItemThrower {
 
                         if (sent == count && confirmed < sent) {
                             ServerRoundTrip.await(connection)
+
                             if (confirmed < sent) {
                                 val rejected = sent - confirmed
+
                                 Logger.info("Server rejected {} item throw(s); rethrowing", rejected)
+
                                 repeat(rejected) {
                                     PlayerRng.unthrowItem()
                                 }
+
                                 sent = confirmed
                             }
                         }
 
-                        if (sent < count || confirmed < sent) {
+                        if (sent !in count..confirmed) {
                             ClientTickDispatcher.awaitNextTick()
                         }
                     }

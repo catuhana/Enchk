@@ -12,9 +12,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class CodeGenerator {
-    public static void main(String[] args) throws IOException {
+    static void main(String[] args) throws IOException {
         if (args.length != 1) {
             System.err.println("enchk-codegen <destinationDir>");
+
             return;
         }
 
@@ -24,7 +25,9 @@ public class CodeGenerator {
 
     private static void genLattiCG(Path destDir) throws IOException {
         ProgramBuilder program = Program.builder(LCG.JAVA);
+
         program.skip(-SeedCracker.NUM_THROWS * 4);
+
         for (int i = 0; i < SeedCracker.NUM_THROWS; i++) {
             program.skip(1);
             program.add(JavaCalls.nextFloat().ranged(SeedCracker.MAX_ERROR * 2));
@@ -36,7 +39,9 @@ public class CodeGenerator {
 
     private static void writeLattiCGClass(Program program, String fqName, Path destDir) throws IOException {
         int dotIndex = fqName.lastIndexOf('.');
+
         assert dotIndex >= 0;
+
         String packageName = fqName.substring(0, dotIndex);
         String className = fqName.substring(dotIndex + 1);
 

@@ -17,10 +17,12 @@ object Reset : Command("reset") {
             EnchkActions.cancel()
             PlayerRng.resetSilently()
             EnchantmentCracker.reset()
+
             Chat.sendFeedback(
                 Component.translatable("enchk.commands.subcommand.reset.success")
                     .withStyle(ChatFormatting.GRAY)
             )
+
             BrigadierCommand.SINGLE_SUCCESS
         }
     }
