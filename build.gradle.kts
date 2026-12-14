@@ -4,9 +4,10 @@ plugins {
     alias(libs.plugins.minotaur)
 }
 
-val modVersion = "2026.12.14"
 val javaVersion = libs.versions.java.get()
+val minecraftVersion = libs.versions.minecraft.get()
 
+val modVersion = "2026.12.14+${minecraftVersion}"
 version = modVersion
 
 kotlin {
@@ -109,8 +110,6 @@ tasks {
     }
 
     jar {
-        archiveVersion.set("${project.version}+${libs.versions.minecraft.get()}")
-
         from(provider {
             includedLibrary.map { if (it.isDirectory) it else zipTree(it) }
         }) {
