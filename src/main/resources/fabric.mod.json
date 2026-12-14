@@ -24,9 +24,6 @@
       }
     ]
   },
-  "languageAdapters": {
-    "kotlin": "net.fabricmc.language.kotlin.KotlinAdapter"
-  },
   "mixins": [
     {
       "config": "enchk.mixins.json",
