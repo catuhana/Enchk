@@ -70,7 +70,7 @@ tasks {
             include("com/seedfinding/**")
         }
 
-        from("LICENSE")
+        from("LICENCE")
     }
 
     processResources {
