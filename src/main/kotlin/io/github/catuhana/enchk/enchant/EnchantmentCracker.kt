@@ -3,22 +3,11 @@ package io.github.catuhana.enchk.enchant
 import io.github.catuhana.enchk.Enchk.Logger
 import io.github.catuhana.enchk.async.EnchkActions
 import io.github.catuhana.enchk.commands.enchk.enchant.EnchantmentFilters
-import io.github.catuhana.enchk.rng.ItemThrower
-import io.github.catuhana.enchk.rng.PlayerCrackState
-import io.github.catuhana.enchk.rng.PlayerRng
-import io.github.catuhana.enchk.rng.RngCallEvent
-import io.github.catuhana.enchk.rng.RngCallType
-import io.github.catuhana.enchk.rng.ThrowOutcome
+import io.github.catuhana.enchk.rng.*
 import io.github.catuhana.enchk.util.Chat
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
@@ -120,12 +109,12 @@ object EnchantmentCracker {
             if (this === other) return true
             if (other !is TableSignature) return false
             return containerId == other.containerId
-                && power == other.power
-                && maskedSeed == other.maskedSeed
-                && ItemStack.isSameItemSameComponents(stack, other.stack)
-                && costs.contentEquals(other.costs)
-                && clues.contentEquals(other.clues)
-                && levels.contentEquals(other.levels)
+                    && power == other.power
+                    && maskedSeed == other.maskedSeed
+                    && ItemStack.isSameItemSameComponents(stack, other.stack)
+                    && costs.contentEquals(other.costs)
+                    && clues.contentEquals(other.clues)
+                    && levels.contentEquals(other.levels)
         }
 
         override fun hashCode(): Int {
@@ -266,6 +255,7 @@ object EnchantmentCracker {
                 val lowBits = menu.enchantmentSeed and XP_SEED_MASK
                 IntArray(65_536) { highBits -> (highBits shl 16) or lowBits }
             }
+
             is XpSeedState.Cracked -> return
         }
 

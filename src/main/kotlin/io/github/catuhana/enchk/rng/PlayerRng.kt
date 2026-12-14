@@ -254,6 +254,7 @@ object PlayerRng {
                 val calls = 3 + if (consumable.hasConsumeParticles()) particleCount * 3 else 0
                 state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
             }
+
             event.maintainedEvenIfUnknown -> Unit
             else -> resetInternal(callType, notifyListeners = false)
         }
@@ -319,7 +320,7 @@ object PlayerRng {
         val gameMode = mc.gameMode ?: return ThrowResult.NotEnoughItems
 
         val isInContainer = mc.gui.screen() is AbstractContainerScreen<*>
-            && mc.gui.screen() !is CreativeModeInventoryScreen
+                && mc.gui.screen() !is CreativeModeInventoryScreen
         if (player.hasInfiniteMaterials() && !isInContainer) {
             if (!player.canDropItems()) {
                 return ThrowResult.Throttled
@@ -344,10 +345,10 @@ object PlayerRng {
     private fun findBestThrowSlot(player: LocalPlayer, slots: List<Slot>): Slot? {
         val eligible = slots.filter { slot ->
             slot.hasItem()
-                && slot !is ICreativeSlot
-                && slot.allowModification(player)
-                && !EnchantmentHelper.has(slot.item, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)
-                && slot.item.item != Items.CHORUS_FRUIT
+                    && slot !is ICreativeSlot
+                    && slot.allowModification(player)
+                    && !EnchantmentHelper.has(slot.item, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)
+                    && slot.item.item != Items.CHORUS_FRUIT
         }
         if (eligible.isEmpty()) return null
 
@@ -375,6 +376,7 @@ object PlayerRng {
             event.maintained && current is PlayerCrackState.Cracked -> {
                 state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
             }
+
             event.maintainedEvenIfUnknown -> Unit
             else -> resetInternal(callType, notifyListeners = false)
         }

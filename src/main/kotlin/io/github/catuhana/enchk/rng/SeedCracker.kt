@@ -16,6 +16,7 @@ import kotlin.math.sqrt
 object SeedCracker {
     const val NUM_THROWS = 10
     private const val MAX_ATTEMPTS = 5
+
     // Computed by brute-forcing all 48-bit seeds for item-drop horizontal velocity quantisation error.
     const val MAX_ERROR = 0.00883889f
 

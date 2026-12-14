@@ -26,8 +26,6 @@ repositories {
 loom {
     accessWidenerPath = file("src/main/resources/enchk.classtweaker")
 
-    splitEnvironmentSourceSets()
-
     runs {
         named("client") {
             runDirectory = file("run/")
@@ -38,7 +36,6 @@ loom {
 
     mods {
         register("enchk") {
-            sourceSet("client")
             sourceSet("main")
         }
     }
@@ -57,7 +54,6 @@ dependencies {
         libs.latticg,
         libs.jspecify,
 
-        sourceSets["client"].output,
         sourceSets["main"].output
     ).forEach {
         add("codeGenImplementation", it)

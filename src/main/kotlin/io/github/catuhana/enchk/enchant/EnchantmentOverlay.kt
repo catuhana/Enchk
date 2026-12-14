@@ -212,7 +212,8 @@ object EnchantmentOverlay {
         val expectedBookshelves = EnchantmentCracker.expectedBookshelves
         val actualBookshelves = tablePos?.let { EnchantmentCracker.getEnchantPower(level, it) }
         val bookshelfMismatchHint: Component? = if (actualBookshelves != null && expectedBookshelves != null) {
-            val matches = actualBookshelves == expectedBookshelves || (actualBookshelves > 15 && expectedBookshelves == 15)
+            val matches =
+                actualBookshelves == expectedBookshelves || (actualBookshelves > 15 && expectedBookshelves == 15)
             when {
                 matches -> null
                 actualBookshelves < expectedBookshelves -> Component.translatable(
@@ -258,7 +259,8 @@ object EnchantmentOverlay {
             val shelfValue = if (expectedBookshelves == null) {
                 Component.literal(actualBookshelves.toString()).withStyle(ChatFormatting.WHITE)
             } else {
-                val matches = actualBookshelves == expectedBookshelves || (actualBookshelves > 15 && expectedBookshelves == 15)
+                val matches =
+                    actualBookshelves == expectedBookshelves || (actualBookshelves > 15 && expectedBookshelves == 15)
                 Component.literal("$actualBookshelves / $expectedBookshelves")
                     .withStyle(if (matches) ChatFormatting.GREEN else ChatFormatting.RED)
             }

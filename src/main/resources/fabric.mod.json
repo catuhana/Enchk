@@ -27,7 +27,7 @@
   },
   "mixins": [
     {
-      "config": "enchk.client.mixins.json",
+      "config": "enchk.mixins.json",
       "environment": "client"
     }
   ],
