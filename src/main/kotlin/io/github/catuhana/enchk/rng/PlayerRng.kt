@@ -122,6 +122,7 @@ object PlayerRng {
 
     sealed interface ThrowResult {
         data object Success : ThrowResult
+        data object Busy : ThrowResult
 
         sealed interface Failure : ThrowResult {
             fun sendError()
@@ -337,19 +338,23 @@ object PlayerRng {
         val player = minecraft.player ?: return ThrowResult.NotEnoughItems
         val gameMode = minecraft.gameMode ?: return ThrowResult.NotEnoughItems
 
+        if (!player.canDropItems()) {
+            return ThrowResult.Throttled
+        }
+
         val isInContainer = minecraft.gui.screen() is AbstractContainerScreen<*>
                 && minecraft.gui.screen() !is CreativeModeInventoryScreen
         if (player.hasInfiniteMaterials() && !isInContainer) {
-            if (!player.canDropItems()) {
-                return ThrowResult.Throttled
-            }
-
             val stackToDrop = ItemStack(Items.COBBLESTONE)
 
             player.drop(stackToDrop, true, Prediction.PREDICTED)
             gameMode.handleCreativeModeItemDrop(stackToDrop)
 
             return ThrowResult.Success
+        }
+
+        if (!player.containerMenu.carried.isEmpty) {
+            return ThrowResult.Busy
         }
 
         val slot = findBestThrowSlot(player, player.containerMenu.slots) ?: return ThrowResult.NotEnoughItems

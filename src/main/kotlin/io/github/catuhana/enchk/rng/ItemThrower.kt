@@ -98,6 +98,8 @@ object ItemThrower {
                                     onThrown(++sent, count)
                                 }
 
+                                PlayerRng.ThrowResult.Busy -> Unit
+
                                 is PlayerRng.ThrowResult.NotEnoughItems -> {
                                     if (!waitForItems) {
                                         if (reportedErrors.add(result)) {
