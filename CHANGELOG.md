@@ -8,4 +8,4 @@
 
 ## Fixed
 
-- *No bug fixes in this release.*
+- Items are not being thrown anymore when the game is paused. Throwing while paused caused de-syncs.

@@ -75,8 +75,14 @@ object ItemThrower {
             try {
                 workJob = launch {
                     while (sent !in count..confirmed) {
-                        val connection = Minecraft.getInstance().connection
+                        val minecraft = Minecraft.getInstance()
+                        val connection = minecraft.connection
                             ?: throw CancellationException("Disconnected from server")
+
+                        if (minecraft.isPaused) {
+                            ClientTickDispatcher.awaitNextTick()
+                            continue
+                        }
 
                         if (sent < count) {
                             isOwnThrow = true
