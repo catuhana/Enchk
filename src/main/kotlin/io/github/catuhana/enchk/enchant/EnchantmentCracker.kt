@@ -67,7 +67,7 @@ data class ManipulateResult(
 }
 
 object EnchantmentCracker {
-    private const val MAX_ITEM_THROWS = 64 * 256
+    private const val MAX_ITEM_THROWS = 64 * 512
     private const val MIN_BOOKSHELVES = 0
     private const val MAX_BOOKSHELVES = 15
     private const val SLOT_COUNT = 3
@@ -891,7 +891,7 @@ object EnchantmentCracker {
                 Component.translatable("enchk.enchant.match.noDummy").withStyle(ChatFormatting.GREEN)
             )
         } else {
-            val seconds = "%.1f".format(result.itemThrows / 20.0)
+            val seconds = "%.1f".format(result.itemThrows / (20.0 * ItemThrower.throwsPerTick()))
             message.append(
                 Component.translatable("enchk.enchant.match.throws", result.itemThrows)
                     .withStyle(ChatFormatting.WHITE)

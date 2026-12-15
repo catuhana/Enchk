@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import net.minecraft.client.Minecraft
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
 import net.minecraft.world.entity.EntityTypes
+import kotlin.math.min
 
 sealed interface ThrowOutcome {
     data object Success : ThrowOutcome
@@ -18,7 +19,13 @@ sealed interface ThrowOutcome {
 }
 
 object ItemThrower {
+    private const val SINGLEPLAYER_THROWS_PER_TICK = 16
+    private const val MULTIPLAYER_THROWS_PER_TICK = 1
+
     private var activeSpawnHandler: ((ClientboundAddEntityPacket) -> Unit)? = null
+
+    fun throwsPerTick(minecraft: Minecraft = Minecraft.getInstance()): Int =
+        if (minecraft.hasSingleplayerServer()) SINGLEPLAYER_THROWS_PER_TICK else MULTIPLAYER_THROWS_PER_TICK
 
     @JvmStatic
     fun onAddEntity(packet: ClientboundAddEntityPacket) {
@@ -84,7 +91,10 @@ object ItemThrower {
                             continue
                         }
 
-                        if (sent < count) {
+                        val throwsPerTick = throwsPerTick(minecraft)
+                        val batchSize = min(throwsPerTick, count - sent)
+
+                        for (_ in 0 until batchSize) {
                             isOwnThrow = true
                             val result = PlayerRng.throwItem()
                             isOwnThrow = false
@@ -98,7 +108,7 @@ object ItemThrower {
                                     onThrown(++sent, count)
                                 }
 
-                                PlayerRng.ThrowResult.Busy -> Unit
+                                PlayerRng.ThrowResult.Busy -> break
 
                                 is PlayerRng.ThrowResult.NotEnoughItems -> {
                                     if (!waitForItems) {
@@ -112,6 +122,7 @@ object ItemThrower {
                                     }
 
                                     onWaitingForItems()
+                                    break
                                 }
 
                                 is PlayerRng.ThrowResult.Throttled -> {
@@ -126,7 +137,10 @@ object ItemThrower {
                             }
                         }
 
-                        if (sent == count && confirmed < sent) {
+                        val shouldReconcile = (sent == count && confirmed < sent)
+                                || (throwsPerTick > 1 && sent - confirmed >= throwsPerTick * 2)
+
+                        if (shouldReconcile) {
                             ServerRoundTrip.await(connection)
 
                             if (confirmed < sent) {
