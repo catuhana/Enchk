@@ -1,7 +1,6 @@
 package io.github.catuhana.enchk.rng
 
 import io.github.catuhana.enchk.async.EnchkActions
-import io.github.catuhana.enchk.features.CCrackRngGen
 import io.github.catuhana.enchk.util.Chat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,8 +8,6 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 object SeedCracker {
@@ -86,18 +83,7 @@ object SeedCracker {
                 }
 
                 val seeds = withContext(Dispatchers.Default) {
-                    CCrackRngGen.getSeeds(
-                        max(0f, nextFloats[0] - MAX_ERROR), min(1f, nextFloats[0] + MAX_ERROR),
-                        max(0f, nextFloats[1] - MAX_ERROR), min(1f, nextFloats[1] + MAX_ERROR),
-                        max(0f, nextFloats[2] - MAX_ERROR), min(1f, nextFloats[2] + MAX_ERROR),
-                        max(0f, nextFloats[3] - MAX_ERROR), min(1f, nextFloats[3] + MAX_ERROR),
-                        max(0f, nextFloats[4] - MAX_ERROR), min(1f, nextFloats[4] + MAX_ERROR),
-                        max(0f, nextFloats[5] - MAX_ERROR), min(1f, nextFloats[5] + MAX_ERROR),
-                        max(0f, nextFloats[6] - MAX_ERROR), min(1f, nextFloats[6] + MAX_ERROR),
-                        max(0f, nextFloats[7] - MAX_ERROR), min(1f, nextFloats[7] + MAX_ERROR),
-                        max(0f, nextFloats[8] - MAX_ERROR), min(1f, nextFloats[8] + MAX_ERROR),
-                        max(0f, nextFloats[9] - MAX_ERROR), min(1f, nextFloats[9] + MAX_ERROR)
-                    ).toArray()
+                    SeedLatticeSolver.findSeeds(nextFloats, MAX_ERROR)
                 }
 
                 // Abort cleanly if an unexpected RNG call occurred while solving off-thread.

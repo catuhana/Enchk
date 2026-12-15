@@ -14,37 +14,12 @@ kotlin {
     jvmToolchain(javaVersion.toInt())
 }
 
-val codeGen = sourceSets.create("codeGen")
-
-val includedLibrary = configurations.create("includedLibrary")
-
-configurations.named("implementation") {
-    extendsFrom(includedLibrary)
-}
-
-repositories {
-    maven("https://maven.latticg.com") {
-        content {
-            includeGroup("com.seedfinding")
-        }
-    }
-}
-
 dependencies {
     minecraft(libs.minecraft)
 
     implementation(libs.fabric.api)
     implementation(libs.fabric.language.kotlin)
     implementation(libs.fabric.loader)
-
-    includedLibrary(variantOf(libs.latticg) { classifier("rt") })
-
-    listOf(
-        libs.latticg,
-        sourceSets["main"].output
-    ).forEach {
-        add("codeGenImplementation", it)
-    }
 }
 
 loom {
@@ -85,11 +60,10 @@ modrinth {
 }
 
 tasks {
-    withType<JavaCompile>().configureEach {
-        options.encoding = "UTF-8"
-        options.release = javaVersion.toInt()
+    jar {
+        from("LICENCE")
     }
-
+    
     processResources {
         val properties = mapOf(
             "mod_version" to modVersion,
@@ -104,27 +78,6 @@ tasks {
         filesMatching("fabric.mod.json") {
             expand(properties)
         }
-    }
-
-    jar {
-        from(provider {
-            includedLibrary.map { if (it.isDirectory) it else zipTree(it) }
-        }) {
-            include("com/seedfinding/**")
-        }
-
-        from("LICENCE")
-    }
-
-    register<JavaExec>("codeGenTask") {
-        description = "`CCrackRngGen` codegen"
-
-        enableAssertions = true
-
-        classpath = codeGen.runtimeClasspath
-        mainClass = "io.github.catuhana.enchk.codegen.CodeGenerator"
-
-        args(file("src/main/java").absolutePath)
     }
 
     named("modrinth") {
