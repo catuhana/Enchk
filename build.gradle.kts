@@ -37,8 +37,6 @@ dependencies {
     implementation(libs.fabric.language.kotlin)
     implementation(libs.fabric.loader)
 
-    compileOnly(libs.mcdev.annotations)
-
     includedLibrary(variantOf(libs.latticg) { classifier("rt") })
 
     listOf(

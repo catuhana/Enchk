@@ -1,6 +1,5 @@
 package io.github.catuhana.enchk.rng
 
-import com.demonwav.mcdev.annotations.Translatable
 import io.github.catuhana.enchk.interfaces.ICreativeSlot
 import io.github.catuhana.enchk.util.Chat
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
@@ -67,7 +66,7 @@ sealed interface PlayerCrackState {
     }
 }
 
-enum class RngCallType(@Translatable(prefix = "enchk.rng.reset.") key: String) {
+enum class RngCallType(key: String) {
     AMETHYST_CHIME("amethystChime"),
     ANVIL("anvil"),
     CONSUME("consume"),

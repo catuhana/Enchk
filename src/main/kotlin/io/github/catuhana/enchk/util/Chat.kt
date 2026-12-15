@@ -1,6 +1,5 @@
 package io.github.catuhana.enchk.util
 
-import com.demonwav.mcdev.annotations.Translatable
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.ClickEvent
@@ -17,11 +16,11 @@ object Chat {
         sendFeedback(Component.empty().append(message).withStyle(ChatFormatting.RED))
     }
 
-    fun sendError(@Translatable key: String, vararg args: Any) {
+    fun sendError(key: String, vararg args: Any) {
         sendError(Component.translatable(key, *args))
     }
 
-    fun sendWarning(@Translatable key: String, vararg args: Any) {
+    fun sendWarning(key: String, vararg args: Any) {
         sendFeedback(Component.translatable(key, *args).withStyle(ChatFormatting.YELLOW))
     }
 
@@ -29,7 +28,7 @@ object Chat {
         sendFeedback(Component.empty().append(message).withStyle(ChatFormatting.GRAY))
     }
 
-    fun sendHelp(@Translatable key: String, vararg args: Any) {
+    fun sendHelp(key: String, vararg args: Any) {
         sendHelp(Component.translatable(key, *args))
     }
 
@@ -43,7 +42,7 @@ object Chat {
         }
     }
 
-    private fun actionButton(@Translatable key: String, command: String, colour: ChatFormatting): MutableComponent {
+    private fun actionButton(key: String, command: String, colour: ChatFormatting): MutableComponent {
         val hover = Component.translatable(
             "enchk.commands.button.hover",
             Component.literal(command).withStyle(ChatFormatting.WHITE)
@@ -63,7 +62,7 @@ object Chat {
     fun cancelButton(): MutableComponent =
         actionButton("enchk.commands.button.cancel", "/enchk cancel", ChatFormatting.RED)
 
-    fun syncButton(@Translatable key: String = "enchk.commands.button.sync"): MutableComponent =
+    fun syncButton(key: String = "enchk.commands.button.sync"): MutableComponent =
         actionButton(key, "/enchk sync", ChatFormatting.LIGHT_PURPLE)
 
     fun enchantButton(command: String): MutableComponent =
