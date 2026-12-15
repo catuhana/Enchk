@@ -385,11 +385,11 @@ object EnchantmentCracker {
      */
     private fun onXpSeedCracked(xpSeed: Int) {
         when (val playerState = PlayerRng.state) {
-            PlayerCrackState.EnchCracking1 -> {
+            PlayerCrackState.EnchantmentCracking1 -> {
                 PlayerRng.updateState(PlayerCrackState.HalfCracked(xpSeed))
             }
 
-            is PlayerCrackState.EnchCracking2 -> {
+            is PlayerCrackState.EnchantmentCracking2 -> {
                 val firstXpSeed = playerState.firstXpSeed
 
                 val max1 = firstXpSeed.toUInt().toLong() + 1L
@@ -442,17 +442,17 @@ object EnchantmentCracker {
             is PlayerCrackState.HalfCracked -> {
                 xpSeedState = XpSeedState.Uncracked
 
-                PlayerRng.updateState(PlayerCrackState.EnchCracking2(playerState.firstXpSeed))
+                PlayerRng.updateState(PlayerCrackState.EnchantmentCracking2(playerState.firstXpSeed))
 
                 event.maintainedEvenIfUnknown = true
             }
 
             PlayerCrackState.Uncracked,
-            PlayerCrackState.EnchCracking1,
-            is PlayerCrackState.EnchCracking2 -> {
+            PlayerCrackState.EnchantmentCracking1,
+            is PlayerCrackState.EnchantmentCracking2 -> {
                 xpSeedState = XpSeedState.Uncracked
 
-                PlayerRng.updateState(PlayerCrackState.EnchCracking1)
+                PlayerRng.updateState(PlayerCrackState.EnchantmentCracking1)
 
                 event.maintainedEvenIfUnknown = true
             }
@@ -830,13 +830,13 @@ object EnchantmentCracker {
     ): Int {
         val enchantable = stack.get(DataComponents.ENCHANTABLE) ?: return 0
         val required = when (filters) {
-            is EnchantmentFilters.Exact -> filters.wanted.entries.map { (holder, level) ->
+            is EnchantmentFilters.Exact -> filters.wanted.entries.map { [holder, level] ->
                 holder to EnchantmentLevel.Fixed(level)
             }
 
             is EnchantmentFilters.Clauses -> filters.enchantmentClauses
                 .filter { !it.negated }
-                .map { it.enchantment to it.level }
+                .map { (val enchantment, val level) -> enchantment to level }
         }
 
         if (required.isEmpty()) {

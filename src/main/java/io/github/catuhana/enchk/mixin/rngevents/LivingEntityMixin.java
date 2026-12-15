@@ -2,6 +2,7 @@ package io.github.catuhana.enchk.mixin.rngevents;
 
 import io.github.catuhana.enchk.rng.PlayerRng;
 import io.github.catuhana.enchk.rng.RngCallType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -45,8 +46,11 @@ public abstract class LivingEntityMixin extends Entity {
 
     @Inject(method = "pushEntities", at = @At("HEAD"))
     private void onEntityCramming(CallbackInfo ci) {
-        if (this.enchk_isThePlayer() && this.level().getEntities(this, this.getBoundingBox(), Entity::isPushable).size() >= 24) {
-            PlayerRng.reset(RngCallType.ENTITY_CRAMMING);
+        if (this.enchk_isThePlayer()) {
+            Level level = Minecraft.getInstance().level;
+            if (level != null && level.getEntities(this, this.getBoundingBox(), Entity::isPushable).size() >= 24) {
+                PlayerRng.reset(RngCallType.ENTITY_CRAMMING);
+            }
         }
     }
 

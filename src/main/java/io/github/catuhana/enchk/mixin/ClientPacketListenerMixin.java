@@ -23,6 +23,7 @@ public abstract class ClientPacketListenerMixin {
     private void onSendCommand(String command, CallbackInfo ci) {
         StringReader reader = new StringReader(command);
         String commandName = reader.canRead() ? reader.readUnquotedString() : "";
+
         if ("give".equals(commandName)) {
             PlayerRng.reset(RngCallType.GIVE);
         }

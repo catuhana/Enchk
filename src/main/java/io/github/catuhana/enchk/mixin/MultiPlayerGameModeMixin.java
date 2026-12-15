@@ -28,7 +28,7 @@ public abstract class MultiPlayerGameModeMixin {
     @Inject(method = "useItemOn", at = @At("HEAD"))
     private void onRightClickBlock(LocalPlayer player, InteractionHand hand, BlockHitResult blockHit, CallbackInfoReturnable<InteractionResult> ci) {
         BlockPos pos = blockHit.getBlockPos();
-        if (player.level().getBlockState(pos).is(Blocks.ENCHANTING_TABLE)) {
+        if (this.minecraft.level != null && this.minecraft.level.getBlockState(pos).is(Blocks.ENCHANTING_TABLE)) {
             EnchantmentCracker.onOpenEnchantingTable(pos);
         }
     }

@@ -14,12 +14,10 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceKey
 import net.minecraft.tags.BlockTags
 import net.minecraft.util.Prediction
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.ExperienceOrb
-import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.Item
@@ -29,7 +27,6 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.Consumable
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect
-import net.minecraft.world.item.enchantment.Enchantment
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents
 import net.minecraft.world.item.enchantment.EnchantmentHelper
 import net.minecraft.world.item.enchantment.Enchantments
@@ -38,7 +35,7 @@ import kotlin.math.max
 
 sealed interface PlayerCrackState {
     val translationKey: String
-    val knowsSeed: Boolean get() = false
+    val knowsSeed: Boolean get() = this is Cracked
 
     data object Uncracked : PlayerCrackState {
         override val translationKey = "enchk.rng.state.uncracked"
@@ -48,7 +45,7 @@ sealed interface PlayerCrackState {
         override val translationKey = "enchk.rng.state.cracking"
     }
 
-    data object EnchCracking1 : PlayerCrackState {
+    data object EnchantmentCracking1 : PlayerCrackState {
         override val translationKey = "enchk.rng.state.ench_cracking_1"
     }
 
@@ -56,13 +53,12 @@ sealed interface PlayerCrackState {
         override val translationKey = "enchk.rng.state.half_cracked"
     }
 
-    data class EnchCracking2(val firstXpSeed: Int) : PlayerCrackState {
+    data class EnchantmentCracking2(val firstXpSeed: Int) : PlayerCrackState {
         override val translationKey = "enchk.rng.state.ench_cracking_2"
     }
 
     data class Cracked(val seed: Long) : PlayerCrackState {
         override val translationKey = "enchk.rng.state.cracked"
-        override val knowsSeed = true
     }
 }
 
@@ -325,7 +321,7 @@ object PlayerRng {
 
     @JvmStatic
     fun checkSoulSpeed(player: LocalPlayer) {
-        if (player.enchantmentLevel(Enchantments.SOUL_SPEED) > 0
+        if (player.hasSoulSpeed()
             && player.level().getBlockState(player.blockPosBelowThatAffectsMyMovement).`is`(BlockTags.SOUL_SPEED_BLOCKS)
         ) {
             reset(RngCallType.SOUL_SPEED)
@@ -435,17 +431,11 @@ object PlayerRng {
         }
     }
 
-    private fun LivingEntity.enchantmentLevel(key: ResourceKey<Enchantment>): Int {
-        val holder = registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key).orElse(null) ?: return 0
-        var maxLevel = 0
+    private fun LocalPlayer.hasSoulSpeed(): Boolean {
+        val holder = registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+            .get(Enchantments.SOUL_SPEED)
+            .orElse(null) ?: return false
 
-        for (slot in EquipmentSlot.VALUES) {
-            val level = getItemBySlot(slot).enchantments.getLevel(holder)
-            if (level > maxLevel) {
-                maxLevel = level
-            }
-        }
-
-        return maxLevel
+        return EquipmentSlot.VALUES.any { getItemBySlot(it).enchantments.getLevel(holder) > 0 }
     }
 }

@@ -38,10 +38,8 @@ object EnchantmentOverlay {
         private set
 
     @JvmStatic
-    fun togglePanel(): Boolean {
+    fun togglePanel() {
         isPanelOpen = !isPanelOpen
-
-        return isPanelOpen
     }
 
     @JvmStatic
@@ -313,9 +311,9 @@ object EnchantmentOverlay {
                     graphics.text(font, slotHeader, innerX, textY, CommonColors.WHITE, true)
                     textY += 9
 
-                    for (ench in list) {
-                        val enchLine = EnchantmentCracker.formatEnchantment(ench)
-                        graphics.text(font, enchLine, innerX + 6, textY, CommonColors.WHITE, true)
+                    for (enchantment in list) {
+                        val enchantmentLine = EnchantmentCracker.formatEnchantment(enchantment)
+                        graphics.text(font, enchantmentLine, innerX + 6, textY, CommonColors.WHITE, true)
                         textY += 9
                     }
                     textY += 2
@@ -337,9 +335,9 @@ object EnchantmentOverlay {
     private fun formatPlayerState(state: PlayerCrackState): Component = when (state) {
         is PlayerCrackState.Cracked -> Component.translatable(state.translationKey).withStyle(ChatFormatting.GREEN)
         PlayerCrackState.Cracking -> Component.translatable(state.translationKey).withStyle(ChatFormatting.YELLOW)
-        PlayerCrackState.EnchCracking1,
+        PlayerCrackState.EnchantmentCracking1,
         is PlayerCrackState.HalfCracked,
-        is PlayerCrackState.EnchCracking2 -> Component.translatable(state.translationKey)
+        is PlayerCrackState.EnchantmentCracking2 -> Component.translatable(state.translationKey)
             .withStyle(ChatFormatting.AQUA)
 
         PlayerCrackState.Uncracked -> Component.translatable(state.translationKey).withStyle(ChatFormatting.GRAY)
