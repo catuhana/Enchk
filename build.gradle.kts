@@ -41,7 +41,6 @@ dependencies {
 
     listOf(
         libs.latticg,
-        libs.jspecify,
         sourceSets["main"].output
     ).forEach {
         add("codeGenImplementation", it)
