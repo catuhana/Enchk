@@ -774,7 +774,7 @@ object EnchantmentCracker {
         rand: RandomSource,
         enchantLevels: IntArray
     ): ManipulateResult? {
-        for (bookshelves in MIN_BOOKSHELVES..MAX_BOOKSHELVES) {
+        for (bookshelves in MAX_BOOKSHELVES downTo MIN_BOOKSHELVES) {
             rand.setSeed(xpSeed.toLong())
 
             for (slot in 0 until SLOT_COUNT) {
