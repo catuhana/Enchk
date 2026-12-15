@@ -7,7 +7,7 @@ plugins {
 val javaVersion = libs.versions.java.get()
 val minecraftVersion = libs.versions.minecraft.get()
 
-val modVersion = "2026.12.15+${minecraftVersion}"
+val modVersion = "2026.12.16+${minecraftVersion}"
 version = modVersion
 
 kotlin {
