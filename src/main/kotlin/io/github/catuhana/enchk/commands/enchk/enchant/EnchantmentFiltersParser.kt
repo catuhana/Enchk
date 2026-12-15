@@ -208,20 +208,17 @@ internal class EnchantmentClausesParser(
                     throw DUPLICATE_ENCHANTMENT.createWithContext(reader)
                 }
 
-                clauses.firstOrNull { (val enchantment, val negated) ->
-                    !negated && !Enchantment.areCompatible(
-                        enchantment, enchantment
+                clauses.firstOrNull { (val existingEnchantment = enchantment, val existingNegated = negated) ->
+                    !existingNegated && !Enchantment.areCompatible(existingEnchantment, enchantment)
+                }?.let { existing ->
+                    reader.cursor = enchantmentStart
+
+                    throw INCOMPATIBLE_ENCHANTMENTS.createWithContext(
+                        reader,
+                        key.identifier(),
+                        existing.key.identifier()
                     )
                 }
-                    ?.let { existing ->
-                        reader.cursor = enchantmentStart
-
-                        throw INCOMPATIBLE_ENCHANTMENTS.createWithContext(
-                            reader,
-                            key.identifier(),
-                            existing.key.identifier()
-                        )
-                    }
             }
 
             if (clauses.hasNoValidLevel(enchantment, negated)) {
