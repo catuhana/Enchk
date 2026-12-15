@@ -23,9 +23,14 @@ dependencies {
 }
 
 loom {
-    accessWidenerPath = file("src/main/resources/enchk.classtweaker")
+    accessWidenerPath.set(file("src/main/resources/enchk.classtweaker"))
 
     runs {
+        named("client") {
+            mixinAgent.set(true)
+            jvmArguments.add("-XX:+AllowEnhancedClassRedefinition")
+        }
+
         remove(getByName("server"))
     }
 
@@ -63,7 +68,7 @@ tasks {
     jar {
         from("LICENCE")
     }
-    
+
     processResources {
         val properties = mapOf(
             "mod_version" to modVersion,
