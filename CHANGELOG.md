@@ -1,6 +1,6 @@
 ## Added
 
-- Initial release of the mod.
+- *No changes in this release.*
 
 ## Changed
 
