@@ -3,8 +3,10 @@ package io.github.catuhana.enchk.enchant
 import io.github.catuhana.enchk.Enchk.Logger
 import io.github.catuhana.enchk.async.EnchkActions
 import io.github.catuhana.enchk.commands.enchk.enchant.EnchantmentFilters
+import io.github.catuhana.enchk.commands.enchk.enchant.EnchantmentLevel
 import io.github.catuhana.enchk.rng.*
 import io.github.catuhana.enchk.util.Chat
+import io.github.catuhana.enchk.util.keyOrThrow
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import kotlinx.coroutines.*
@@ -16,6 +18,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Holder
 import net.minecraft.core.Registry
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
@@ -32,7 +35,6 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.EnchantingTableBlock
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import java.util.stream.StreamSupport
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -276,12 +278,13 @@ object EnchantmentCracker {
         val actualLevels = menu.levelClue
         val enchantmentRegistry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
         val enchantmentIdMap = enchantmentRegistry.asHolderIdMap()
-        val rand = RandomSource.create()
+        val applicableEnchantments = applicableEnchantments(enchantmentRegistry, itemToEnchant)
+        val rand = RandomSource.createThreadLocalInstance()
         val matching = IntArrayList(min(candidates.size, 1024))
 
         for (xpSeed in candidates) {
             if (matchesTableState(
-                    enchantmentRegistry,
+                    applicableEnchantments,
                     enchantmentIdMap,
                     rand,
                     xpSeed,
@@ -324,7 +327,7 @@ object EnchantmentCracker {
     }
 
     private fun matchesTableState(
-        enchantmentRegistry: Registry<Enchantment>,
+        applicableEnchantments: List<Holder<Enchantment>>,
         enchantmentIdMap: net.minecraft.core.IdMap<Holder<Enchantment>>,
         rand: RandomSource,
         xpSeed: Int,
@@ -352,7 +355,7 @@ object EnchantmentCracker {
             if (actualCosts[slot] <= 0) continue
 
             val enchantments = getEnchantmentList(
-                enchantmentRegistry,
+                applicableEnchantments,
                 rand,
                 xpSeed,
                 itemToEnchant,
@@ -693,6 +696,11 @@ object EnchantmentCracker {
 
         if (startThrow >= endThrow) return@withContext null
 
+        val applicableEnchantments = applicableEnchantments(enchantmentRegistry, stack)
+        val allowedLevelsMask = computeAllowedLevelsMask(stack, filters, applicableEnchantments)
+
+        if (allowedLevelsMask == 0) return@withContext null
+
         val reservedCores = if (Minecraft.getInstance().hasSingleplayerServer()) 2 else 1
         val workerCount = max(1, Runtime.getRuntime().availableProcessors() - reservedCores)
 
@@ -703,8 +711,9 @@ object EnchantmentCracker {
             repeat(workerCount) {
                 launch {
                     val workerStack = stack.copy()
-                    val rand = RandomSource.create()
+                    val rand = RandomSource.createThreadLocalInstance()
                     val enchantLevels = IntArray(SLOT_COUNT)
+                    val seenLevels = IntArray(SLOT_COUNT)
 
                     while (true) {
                         ensureActive()
@@ -745,9 +754,11 @@ object EnchantmentCracker {
                                 xpSeed,
                                 workerStack,
                                 filters,
-                                enchantmentRegistry,
+                                applicableEnchantments,
+                                allowedLevelsMask,
                                 rand,
-                                enchantLevels
+                                enchantLevels,
+                                seenLevels
                             )
                             if (match != null) {
                                 bestResult.updateAndGet { prev ->
@@ -770,10 +781,14 @@ object EnchantmentCracker {
         xpSeed: Int,
         stack: ItemStack,
         filters: EnchantmentFilters,
-        enchantmentRegistry: Registry<Enchantment>,
+        applicableEnchantments: List<Holder<Enchantment>>,
+        allowedLevelsMask: Int,
         rand: RandomSource,
-        enchantLevels: IntArray
+        enchantLevels: IntArray,
+        seenLevels: IntArray
     ): ManipulateResult? {
+        seenLevels.fill(0)
+
         for (bookshelves in MAX_BOOKSHELVES downTo MIN_BOOKSHELVES) {
             rand.setSeed(xpSeed.toLong())
 
@@ -792,7 +807,13 @@ object EnchantmentCracker {
 
                 if (level !in MIN_LEVEL..MAX_LEVEL) continue
 
-                val enchantments = getEnchantmentList(enchantmentRegistry, rand, xpSeed, stack, slot, level)
+                val levelBit = 1 shl level
+                if ((allowedLevelsMask and levelBit) == 0) continue
+                if ((seenLevels[slot] and levelBit) != 0) continue
+
+                seenLevels[slot] = seenLevels[slot] or levelBit
+
+                val enchantments = getEnchantmentList(applicableEnchantments, rand, xpSeed, stack, slot, level)
                 if (filters.test(enchantments)) {
                     return ManipulateResult(itemThrows, bookshelves, slot, enchantments)
                 }
@@ -800,6 +821,59 @@ object EnchantmentCracker {
         }
 
         return null
+    }
+
+    private fun computeAllowedLevelsMask(
+        stack: ItemStack,
+        filters: EnchantmentFilters,
+        applicableEnchantments: List<Holder<Enchantment>>
+    ): Int {
+        val enchantable = stack.get(DataComponents.ENCHANTABLE) ?: return 0
+        val required = when (filters) {
+            is EnchantmentFilters.Exact -> filters.wanted.entries.map { (holder, level) ->
+                holder to EnchantmentLevel.Fixed(level)
+            }
+
+            is EnchantmentFilters.Clauses -> filters.enchantmentClauses
+                .filter { !it.negated }
+                .map { it.enchantment to it.level }
+        }
+
+        if (required.isEmpty()) {
+            return (MIN_LEVEL..MAX_LEVEL).fold(0) { acc, level -> acc or (1 shl level) }
+        }
+
+        val applicableKeys = applicableEnchantments.mapTo(HashSet(applicableEnchantments.size)) { it.keyOrThrow() }
+        if (required.any { [holder, _] -> holder.keyOrThrow() !in applicableKeys }) {
+            return 0
+        }
+
+        val bonusHalf = enchantable.value() / 4
+        var mask = 0
+
+        for (level in MIN_LEVEL..MAX_LEVEL) {
+            val pBaseMin = level + 1
+            val pBaseMax = level + 1 + 2 * bonusHalf
+            val pMin = max(1, (pBaseMin + pBaseMin * -0.15f).roundToInt())
+            val pMax = max(1, (pBaseMax + pBaseMax * 0.15f).roundToInt())
+
+            val possible = (pMin..pMax).any { power ->
+                required.all { [holder, expectedLevel] ->
+                    val enchantment = holder.value()
+                    val producedLevel = (enchantment.maxLevel downTo enchantment.minLevel).firstOrNull { candidate ->
+                        power in enchantment.getMinCost(candidate)..enchantment.getMaxCost(candidate)
+                    } ?: return@all false
+
+                    expectedLevel.matches(producedLevel)
+                }
+            }
+
+            if (possible) {
+                mask = mask or (1 shl level)
+            }
+        }
+
+        return mask
     }
 
     private fun reportResult(
@@ -890,8 +964,18 @@ object EnchantmentCracker {
         return power
     }
 
-    private fun getEnchantmentList(
+    private fun applicableEnchantments(
         enchantmentRegistry: Registry<Enchantment>,
+        stack: ItemStack
+    ): List<Holder<Enchantment>> {
+        val isBook = stack.`is`(Items.BOOK)
+        val tag = enchantmentRegistry.getTagOrEmpty(EnchantmentTags.IN_ENCHANTING_TABLE)
+
+        return tag.filter { isBook || it.value().isPrimaryItem(stack) }
+    }
+
+    private fun getEnchantmentList(
+        applicableEnchantments: List<Holder<Enchantment>>,
         rand: RandomSource,
         xpSeed: Int,
         stack: ItemStack,
@@ -899,12 +983,11 @@ object EnchantmentCracker {
         level: Int
     ): List<EnchantmentInstance> {
         rand.setSeed((xpSeed + slot).toLong())
-        val tag = enchantmentRegistry.getTagOrEmpty(EnchantmentTags.IN_ENCHANTING_TABLE)
         val list = EnchantmentHelper.selectEnchantment(
             rand,
             stack,
             level,
-            StreamSupport.stream(tag.spliterator(), false)
+            applicableEnchantments.stream()
         )
 
         if (stack.`is`(Items.BOOK) && list.size > 1) {
@@ -920,11 +1003,12 @@ object EnchantmentCracker {
 
         return when (val state = xpSeedState) {
             is XpSeedState.Cracked -> {
-                val rand = RandomSource.create()
+                val rand = RandomSource.createThreadLocalInstance()
                 val stack = menu.getSlot(0).item
                 val cost = menu.costs[slot]
+                val applicable = applicableEnchantments(enchantmentRegistry, stack)
 
-                ArrayList(getEnchantmentList(enchantmentRegistry, rand, state.xpSeed, stack, slot, cost))
+                ArrayList(getEnchantmentList(applicable, rand, state.xpSeed, stack, slot, cost))
             }
 
             else -> {
