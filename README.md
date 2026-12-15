@@ -7,9 +7,7 @@ A client-side mod for predicting and manipulating Enchanting Table results in Mi
 ## Install
 
 Enchk is built for [Fabric](https://fabricmc.net), so you need to have it installed on your client of choice. Since
-Quilt
-supports Fabric mods,
-should it be compatible with it too.
+Quilt supports Fabric mods, it should be compatible with it too.
 
 ### Modrinth *(Recommended)*
 
@@ -33,7 +31,7 @@ under `mods/` too.
 
 > [!IMPORTANT]
 > If you're using an older version of the mod for previous Minecraft versions, make sure to download the latest
-> Fabric API for the respective Minecraft version. Using Fabric API for anything above your Minecraft version won't
+> Fabric API for the respective Minecraft version. Using Fabric API version anything above your Minecraft version won't
 > work.
 
 <!-- modrinth_exclude.end -->
