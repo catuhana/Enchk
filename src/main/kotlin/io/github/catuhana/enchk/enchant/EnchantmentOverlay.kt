@@ -216,7 +216,7 @@ object EnchantmentOverlay {
         xpState: XpSeedState
     ): Int {
         val tablePosition = XpSeedTracker.enchantingTablePosition
-        val expectedBookshelves = EnchantmentCracker.expectedBookshelves
+        val expectedBookshelves = EnchantmentCracker.target?.bookshelves
         val actualBookshelves = tablePosition?.let { EnchantmentSearch.countBookshelves(level, it) }
         val bookshelfMismatchHint = buildBookshelfMismatchHint(actualBookshelves, expectedBookshelves)
 
@@ -318,7 +318,7 @@ object EnchantmentOverlay {
                     textY += 10
                 }
             } else {
-                val targetSlot = EnchantmentCracker.expectedSlot
+                val targetSlot = EnchantmentCracker.target?.slot
                 for ([slot, enchantments] in slotEntries) {
                     EnchantmentSearch.sortIntoTooltipOrder(enchantmentRegistry, enchantments)
                     val isTarget = slot == targetSlot && xpState is XpSeedState.Cracked

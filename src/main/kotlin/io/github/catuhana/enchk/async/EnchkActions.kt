@@ -10,6 +10,8 @@ import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 
 internal object EnchkActions : Registrable {
+    private data class ActiveAction(val name: String, val job: Job)
+
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
         if (throwable !is CancellationException) {
             logger.error("Unhandled error in Enchk action", throwable)
@@ -18,8 +20,7 @@ internal object EnchkActions : Registrable {
 
     private val scope = CoroutineScope(SupervisorJob() + ClientTickDispatcher + exceptionHandler)
 
-    private var activeJob: Job? = null
-    private var activeName: String? = null
+    private var activeAction: ActiveAction? = null
 
     override fun register() {
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> cancelSilently() }
@@ -27,11 +28,10 @@ internal object EnchkActions : Registrable {
     }
 
     fun launch(name: String, block: suspend CoroutineScope.() -> Unit): Boolean {
-        val current = activeJob
-        if (current != null && current.isActive) {
-            val runningName = activeName ?: "action"
+        val current = activeAction
+        if (current != null && current.job.isActive) {
             Chat.sendFeedback(
-                Component.translatable("enchk.commands.busy", runningName)
+                Component.translatable("enchk.commands.busy", current.name)
                     .withStyle(ChatFormatting.RED)
                     .append(" ")
                     .append(Chat.cancelButton())
@@ -40,14 +40,13 @@ internal object EnchkActions : Registrable {
             return false
         }
 
-        activeName = name
         val job = scope.launch(block = block)
-        activeJob = job
+        val action = ActiveAction(name, job)
+        activeAction = action
 
         job.invokeOnCompletion {
-            if (activeJob === job) {
-                activeJob = null
-                activeName = null
+            if (activeAction === action) {
+                activeAction = null
             }
         }
 
@@ -55,18 +54,15 @@ internal object EnchkActions : Registrable {
     }
 
     fun cancel(): String? {
-        val job = activeJob
-        if (job == null || !job.isActive) {
+        val current = activeAction
+        if (current == null || !current.job.isActive) {
             return null
         }
 
-        val name = activeName
+        activeAction = null
+        current.job.cancel()
 
-        activeJob = null
-        activeName = null
-        job.cancel()
-
-        return name
+        return current.name
     }
 
     private fun cancelSilently() {

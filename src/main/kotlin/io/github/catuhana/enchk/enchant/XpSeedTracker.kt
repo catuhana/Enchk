@@ -52,8 +52,9 @@ internal object XpSeedTracker : Registrable {
     val crackedXpSeed: Int?
         get() = (state as? XpSeedState.Cracked)?.xpSeed
 
-    private var pendingAutoSampleMenu: EnchantmentMenu? = null
-    private var autoSampleSettleTicks = 0
+    private data class PendingAutoSample(val menu: EnchantmentMenu, var remainingTicks: Int)
+
+    private var pendingAutoSample: PendingAutoSample? = null
     private var lastSampledSignature: TableSignature? = null
 
     private data class TableSignature(
@@ -131,8 +132,7 @@ internal object XpSeedTracker : Registrable {
         }
 
         if (state !is XpSeedState.Cracked) {
-            pendingAutoSampleMenu = menu
-            autoSampleSettleTicks = 1
+            pendingAutoSample = PendingAutoSample(menu, remainingTicks = 1)
         }
     }
 
@@ -191,16 +191,17 @@ internal object XpSeedTracker : Registrable {
     }
 
     private fun tickAutoSample(client: Minecraft) {
-        val menu = pendingAutoSampleMenu ?: return
+        val pending = pendingAutoSample ?: return
 
-        if (autoSampleSettleTicks > 0) {
-            autoSampleSettleTicks--
+        if (pending.remainingTicks > 0) {
+            pending.remainingTicks--
 
             return
         }
 
-        pendingAutoSampleMenu = null
+        pendingAutoSample = null
 
+        val menu = pending.menu
         val player = client.player ?: return
         val level = client.level ?: return
 
@@ -232,8 +233,7 @@ internal object XpSeedTracker : Registrable {
     }
 
     private fun clearAutoSample() {
-        pendingAutoSampleMenu = null
-        autoSampleSettleTicks = 0
+        pendingAutoSample = null
         lastSampledSignature = null
     }
 

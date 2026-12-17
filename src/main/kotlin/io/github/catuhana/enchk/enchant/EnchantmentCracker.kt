@@ -27,13 +27,12 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.enchantment.Enchantment
 import kotlin.math.roundToInt
 
+data class EnchantTarget(val bookshelves: Int, val slot: Int)
+
 internal object EnchantmentCracker : Registrable {
     private const val PROGRESS_BAR_WIDTH = 20
 
-    var expectedBookshelves: Int? = null
-        private set
-
-    var expectedSlot: Int? = null
+    var target: EnchantTarget? = null
         private set
 
     private var waitingForDummyEnchant: CompletableDeferred<Unit>? = null
@@ -58,8 +57,7 @@ internal object EnchantmentCracker : Registrable {
     }
 
     internal fun clearTargets() {
-        expectedBookshelves = null
-        expectedSlot = null
+        target = null
     }
 
     fun manipulate(
@@ -287,8 +285,7 @@ internal object EnchantmentCracker : Registrable {
                 )
         )
 
-        expectedBookshelves = result.bookshelves
-        expectedSlot = result.slot
+        target = EnchantTarget(result.bookshelves, result.slot)
     }
 
     private fun reportResult(
