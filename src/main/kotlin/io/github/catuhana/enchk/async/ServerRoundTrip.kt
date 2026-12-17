@@ -1,19 +1,20 @@
 package io.github.catuhana.enchk.async
 
-import io.github.catuhana.enchk.Enchk.Logger
+import io.github.catuhana.enchk.Enchk.logger
+import io.github.catuhana.enchk.Registrable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket
 
-object ServerRoundTrip {
+internal object ServerRoundTrip : Registrable {
     private var nextSendId = 0L
     private var nextReceiveId = 0L
 
     private val pending = mutableMapOf<Long, CompletableDeferred<Unit>>()
 
-    internal fun register() {
+    override fun register() {
         ClientPlayConnectionEvents.INIT.register { _, _ -> reset() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> reset() }
     }
@@ -28,7 +29,7 @@ object ServerRoundTrip {
     @Synchronized
     fun onReceiveStats() {
         if (nextReceiveId == nextSendId) {
-            Logger.warn("Received stats packet without a matching request")
+            logger.warn("Received stats packet without a matching request")
 
             return
         }

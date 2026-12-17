@@ -1,6 +1,7 @@
 package io.github.catuhana.enchk.async
 
-import io.github.catuhana.enchk.Enchk.Logger
+import io.github.catuhana.enchk.Enchk.logger
+import io.github.catuhana.enchk.Registrable
 import io.github.catuhana.enchk.util.Chat
 import kotlinx.coroutines.*
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
@@ -8,10 +9,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 
-object EnchkActions {
+internal object EnchkActions : Registrable {
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
         if (throwable !is CancellationException) {
-            Logger.error("Unhandled error in Enchk action", throwable)
+            logger.error("Unhandled error in Enchk action", throwable)
         }
     }
 
@@ -20,7 +21,7 @@ object EnchkActions {
     private var activeJob: Job? = null
     private var activeName: String? = null
 
-    internal fun register() {
+    override fun register() {
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> cancelSilently() }
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> cancelSilently() }
     }
@@ -52,7 +53,6 @@ object EnchkActions {
 
         return true
     }
-
 
     fun cancel(): String? {
         val job = activeJob

@@ -1,5 +1,6 @@
 package io.github.catuhana.enchk.commands.enchk.enchant
 
+import io.github.catuhana.enchk.enchant.EnchantmentSearch
 import net.minecraft.core.Holder
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.component.DataComponents
@@ -11,7 +12,6 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.enchantment.Enchantment
 import java.util.*
-import kotlin.math.roundToInt
 
 class EnchantingTable(registries: HolderLookup.Provider) {
     private val enchantmentLookup = registries.lookupOrThrow(Registries.ENCHANTMENT)
@@ -38,23 +38,19 @@ class EnchantingTable(registries: HolderLookup.Provider) {
         enchantment.`is`(EnchantmentTags.IN_ENCHANTING_TABLE)
 
     fun canApply(enchantment: Holder<Enchantment>, stack: ItemStack): Boolean =
-        stack.`is`(Items.BOOK) || enchantment.value().isPrimaryItem(stack)
+        EnchantmentSearch.canApply(enchantment, stack)
 
     fun isEnchantable(stack: ItemStack): Boolean =
         stack.has(DataComponents.ENCHANTABLE) &&
                 (stack.`is`(Items.BOOK) || enchantments.any { it.value().isPrimaryItem(stack) })
 
     fun obtainableLevels(enchantment: Holder<Enchantment>, stack: ItemStack): Set<Int> {
-        val enchantability = stack.get(DataComponents.ENCHANTABLE)?.value() ?: return emptySet()
-        val def = enchantment.value()
-
-        val maxModified = ((MAX_BASE_COST + 1 + 2 * (enchantability / 4)) * 1.15f).roundToInt()
+        val maxModified = EnchantmentSearch.maxModifiedLevel(stack) ?: return emptySet()
+        val definition = enchantment.value()
         val result = sortedSetOf<Int>()
 
         for (modified in 1..maxModified) {
-            val highest = (def.maxLevel downTo def.minLevel).firstOrNull { level ->
-                modified in def.getMinCost(level)..def.getMaxCost(level)
-            }
+            val highest = EnchantmentSearch.highestLevelAtPower(definition, modified)
 
             if (highest != null)
                 result += highest
@@ -64,8 +60,6 @@ class EnchantingTable(registries: HolderLookup.Provider) {
     }
 
     companion object {
-        private const val MAX_BASE_COST = 30
-
         private val cache = WeakHashMap<HolderLookup.Provider, EnchantingTable>()
 
         fun of(registries: HolderLookup.Provider): EnchantingTable =

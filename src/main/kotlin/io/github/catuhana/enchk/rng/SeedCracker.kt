@@ -5,13 +5,11 @@ import io.github.catuhana.enchk.util.Chat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting
-import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import kotlin.math.sqrt
 
 object SeedCracker {
-    private const val NUM_THROWS = 10
+    private const val THROW_COUNT = 10
     private const val MAX_ATTEMPTS = 5
 
     // Computed by brute-forcing all 48-bit seeds for item-drop horizontal velocity quantisation error.
@@ -42,22 +40,16 @@ object SeedCracker {
                     durationTicks = 100
                 )
 
-                val player = Minecraft.getInstance().player ?: return null
-                player.snapTo(player.position(), player.yRot, 90f)
-                player.connection.send(
-                    ServerboundMovePlayerPacket.Rot(player.yRot, 90f, player.onGround(), player.horizontalCollision)
-                )
-
                 PlayerRng.beginCracking()
 
-                val nextFloats = FloatArray(NUM_THROWS)
+                val nextFloats = FloatArray(THROW_COUNT)
                 var collected = 0
 
                 val outcome = ItemThrower.throwItems(
-                    count = NUM_THROWS,
+                    count = THROW_COUNT,
                     requireCrackedRng = false,
                     onItemSpawn = { packet ->
-                        if (collected < NUM_THROWS) {
+                        if (collected < THROW_COUNT) {
                             val movement = packet.movement
                             nextFloats[collected++] =
                                 sqrt(movement.x * movement.x + movement.z * movement.z).toFloat() * 50f

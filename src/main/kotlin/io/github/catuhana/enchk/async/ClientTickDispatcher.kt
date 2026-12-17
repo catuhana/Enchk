@@ -1,5 +1,6 @@
 package io.github.catuhana.enchk.async
 
+import io.github.catuhana.enchk.Registrable
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -10,11 +11,11 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 
-object ClientTickDispatcher : CoroutineDispatcher() {
+internal object ClientTickDispatcher : CoroutineDispatcher(), Registrable {
     private val pending = ConcurrentLinkedQueue<Runnable>()
     private val nextTickWaiters = mutableListOf<CancellableContinuation<Unit>>()
 
-    internal fun register() {
+    override fun register() {
         ClientTickEvents.END_CLIENT_TICK.register { drain() }
     }
 
@@ -22,18 +23,18 @@ object ClientTickDispatcher : CoroutineDispatcher() {
         pending.add(block)
     }
 
-    suspend fun awaitNextTick() = suspendCancellableCoroutine { cont ->
+    suspend fun awaitNextTick() = suspendCancellableCoroutine { continuation ->
         val minecraft = Minecraft.getInstance()
 
         val registerWaiter = {
-            if (cont.isActive) {
-                nextTickWaiters.add(cont)
+            if (continuation.isActive) {
+                nextTickWaiters.add(continuation)
 
-                cont.invokeOnCancellation {
+                continuation.invokeOnCancellation {
                     if (minecraft.isSameThread) {
-                        nextTickWaiters.remove(cont)
+                        nextTickWaiters.remove(continuation)
                     } else {
-                        minecraft.execute { nextTickWaiters.remove(cont) }
+                        minecraft.execute { nextTickWaiters.remove(continuation) }
                     }
                 }
             }
@@ -50,9 +51,9 @@ object ClientTickDispatcher : CoroutineDispatcher() {
         if (nextTickWaiters.isNotEmpty()) {
             val waiters = nextTickWaiters.toList()
             nextTickWaiters.clear()
-            for (cont in waiters) {
-                if (cont.isActive) {
-                    cont.resume(Unit)
+            for (continuation in waiters) {
+                if (continuation.isActive) {
+                    continuation.resume(Unit)
                 }
             }
         }

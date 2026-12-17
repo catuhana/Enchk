@@ -42,4 +42,4 @@ object EnchantmentClausesArgument : ClientArgumentType<EnchantmentFilters.Clause
 }
 
 private fun CommandContext<*>.itemStackOrNull(): ItemStack? =
-    runCatching { getArgument(ITEM_ARG, ItemInput::class.java).toStack() }.getOrNull()
+    runCatching { getArgument(ITEM_ARGUMENT, ItemInput::class.java).toStack() }.getOrNull()

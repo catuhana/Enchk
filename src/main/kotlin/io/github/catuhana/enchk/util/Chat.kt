@@ -12,24 +12,16 @@ object Chat {
         Minecraft.getInstance().gui.hud.chat.addClientSystemMessage(message)
     }
 
-    private fun sendError(message: Component) {
-        sendFeedback(Component.empty().append(message).withStyle(ChatFormatting.RED))
-    }
-
     fun sendError(key: String, vararg args: Any) {
-        sendError(Component.translatable(key, *args))
+        sendFeedback(Component.translatable(key, *args).withStyle(ChatFormatting.RED))
     }
 
     fun sendWarning(key: String, vararg args: Any) {
         sendFeedback(Component.translatable(key, *args).withStyle(ChatFormatting.YELLOW))
     }
 
-    private fun sendHelp(message: Component) {
-        sendFeedback(Component.empty().append(message).withStyle(ChatFormatting.GRAY))
-    }
-
     fun sendHelp(key: String, vararg args: Any) {
-        sendHelp(Component.translatable(key, *args))
+        sendFeedback(Component.translatable(key, *args).withStyle(ChatFormatting.GRAY))
     }
 
     fun setOverlay(message: Component, durationTicks: Int? = null) {

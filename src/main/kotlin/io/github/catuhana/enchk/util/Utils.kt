@@ -14,8 +14,8 @@ internal fun <T : Any> Holder<T>.keyOrThrow(): ResourceKey<T> = unwrapKey().orEl
 
 internal fun ItemInput.toStack(): ItemStack = ItemStack(item(), 1, components())
 
-internal fun SuggestionsBuilder.suggestResources(ids: Iterable<Identifier>): CompletableFuture<Suggestions> =
-    SuggestionContext.suggestResource(ids, this)
+internal fun SuggestionsBuilder.suggestResources(identifiers: Iterable<Identifier>): CompletableFuture<Suggestions> =
+    SuggestionContext.suggestResource(identifiers, this)
 
 internal fun SuggestionsBuilder.suggestStrings(options: Iterable<String>): CompletableFuture<Suggestions> =
     SuggestionContext.suggest(options, this)

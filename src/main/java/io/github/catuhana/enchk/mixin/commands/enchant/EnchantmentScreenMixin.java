@@ -1,8 +1,8 @@
 package io.github.catuhana.enchk.mixin.commands.enchant;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import io.github.catuhana.enchk.enchant.EnchantmentCracker;
 import io.github.catuhana.enchk.enchant.EnchantmentOverlay;
+import io.github.catuhana.enchk.enchant.XpSeedTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -55,7 +55,7 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
 
         this.enchk_checkCluesButton = addRenderableWidget(Button.builder(
                 Component.translatable("enchk.panel.checkClues"),
-                _ -> EnchantmentCracker.addSeedInfoManual(Minecraft.getInstance().level, this.menu)
+                _ -> XpSeedTracker.addSeedInfoManual(Minecraft.getInstance().level, this.menu)
         ).size(EnchantmentOverlay.CHECK_BUTTON_WIDTH, EnchantmentOverlay.CHECK_BUTTON_HEIGHT).build());
 
         this.enchk_updateLayout();
@@ -70,9 +70,9 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
     }
 
     @Override
-    protected boolean hasClickedOutside(double mx, double my) {
-        return super.hasClickedOutside(mx, my)
-                && !EnchantmentOverlay.isPointInsidePanel(this.width, this.leftPos, this.topPos, mx, my);
+    protected boolean hasClickedOutside(double mouseX, double mouseY) {
+        return super.hasClickedOutside(mouseX, mouseY)
+                && !EnchantmentOverlay.isPointInsidePanel(this.width, this.leftPos, this.topPos, mouseX, mouseY);
     }
 
     @Unique

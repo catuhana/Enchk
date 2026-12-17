@@ -1,6 +1,6 @@
 package io.github.catuhana.enchk.mixin;
 
-import io.github.catuhana.enchk.enchant.EnchantmentCracker;
+import io.github.catuhana.enchk.enchant.XpSeedTracker;
 import io.github.catuhana.enchk.rng.PlayerRng;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -27,9 +27,9 @@ public abstract class MultiPlayerGameModeMixin {
 
     @Inject(method = "useItemOn", at = @At("HEAD"))
     private void onRightClickBlock(LocalPlayer player, InteractionHand hand, BlockHitResult blockHit, CallbackInfoReturnable<InteractionResult> ci) {
-        BlockPos pos = blockHit.getBlockPos();
-        if (this.minecraft.level != null && this.minecraft.level.getBlockState(pos).is(Blocks.ENCHANTING_TABLE)) {
-            EnchantmentCracker.onOpenEnchantingTable(pos);
+        BlockPos position = blockHit.getBlockPos();
+        if (this.minecraft.level != null && this.minecraft.level.getBlockState(position).is(Blocks.ENCHANTING_TABLE)) {
+            XpSeedTracker.onOpenEnchantingTable(position);
         }
     }
 

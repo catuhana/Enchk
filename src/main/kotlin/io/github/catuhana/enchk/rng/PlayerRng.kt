@@ -1,6 +1,6 @@
 package io.github.catuhana.enchk.rng
 
-import io.github.catuhana.enchk.interfaces.ICreativeSlot
+import io.github.catuhana.enchk.Registrable
 import io.github.catuhana.enchk.util.Chat
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
@@ -8,22 +8,15 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.tags.BlockTags
-import net.minecraft.util.Prediction
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.ExperienceOrb
-import net.minecraft.world.inventory.ContainerInput
-import net.minecraft.world.inventory.Slot
-import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.ItemUseAnimation
-import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.Consumable
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect
@@ -100,13 +93,13 @@ fun interface RngCallListener {
     fun onRngCall(event: RngCallEvent)
 }
 
-object PlayerRng {
+internal object PlayerRng : Registrable {
     const val MULTIPLIER: Long = 0x5DEECE66DL
     const val ADDEND: Long = 0xBL
     const val MASK: Long = (1L shl 48) - 1
 
-    private const val INV_MULTIPLIER_4: Long = 0xDBA6ED0471F1L
-    private const val INV_ADDEND_4: Long = 0x25493D2C3B3CL
+    private const val INVERSE_MULTIPLIER_4: Long = 0xDBA6ED0471F1L
+    private const val INVERSE_ADDEND_4: Long = 0x25493D2C3B3CL
 
     private val listeners = CopyOnWriteArrayList<RngCallListener>()
 
@@ -116,30 +109,7 @@ object PlayerRng {
     val currentSeed: Long?
         get() = (state as? PlayerCrackState.Cracked)?.seed
 
-    sealed interface ThrowResult {
-        data object Success : ThrowResult
-        data object Busy : ThrowResult
-
-        sealed interface Failure : ThrowResult {
-            fun sendError()
-        }
-
-        data object NotEnoughItems : Failure {
-            override fun sendError() {
-                Chat.sendError("enchk.rng.throw.notEnoughItems")
-                Chat.sendHelp("enchk.rng.throw.notEnoughItems.help")
-            }
-        }
-
-        data object Throttled : Failure {
-            override fun sendError() {
-                Chat.sendError("enchk.rng.throw.throttled")
-                Chat.sendHelp("enchk.rng.throw.throttled.help")
-            }
-        }
-    }
-
-    internal fun registerEvents() {
+    override fun register() {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
             reset(RngCallType.RECREATED)
         }
@@ -197,26 +167,26 @@ object PlayerRng {
     }
 
     fun advanceSeed(seed: Long, calls: Long): Long {
-        var curA = MULTIPLIER
-        var curC = ADDEND
+        var stepMultiplier = MULTIPLIER
+        var stepAddend = ADDEND
 
-        var accA = 1L
-        var accC = 0L
+        var accumulatedMultiplier = 1L
+        var accumulatedAddend = 0L
 
         var remaining = calls
         while (remaining > 0L) {
             if ((remaining and 1L) != 0L) {
-                accA = (accA * curA) and MASK
-                accC = (accC * curA + curC) and MASK
+                accumulatedMultiplier = (accumulatedMultiplier * stepMultiplier) and MASK
+                accumulatedAddend = (accumulatedAddend * stepMultiplier + stepAddend) and MASK
             }
 
-            curC = (curC * (curA + 1L)) and MASK
-            curA = (curA * curA) and MASK
+            stepAddend = (stepAddend * (stepMultiplier + 1L)) and MASK
+            stepMultiplier = (stepMultiplier * stepMultiplier) and MASK
 
             remaining = remaining ushr 1
         }
 
-        return (seed * accA + accC) and MASK
+        return (seed * accumulatedMultiplier + accumulatedAddend) and MASK
     }
 
     fun peekNextInt(seed: Long): Int =
@@ -224,7 +194,7 @@ object PlayerRng {
 
     fun unthrowItem() {
         val cracked = state as? PlayerCrackState.Cracked ?: return
-        state = PlayerCrackState.Cracked((cracked.seed * INV_MULTIPLIER_4 + INV_ADDEND_4) and MASK)
+        state = PlayerCrackState.Cracked((cracked.seed * INVERSE_MULTIPLIER_4 + INVERSE_ADDEND_4) and MASK)
     }
 
     @JvmStatic
@@ -326,69 +296,6 @@ object PlayerRng {
         ) {
             reset(RngCallType.SOUL_SPEED)
         }
-    }
-
-    fun throwItem(): ThrowResult {
-        val minecraft = Minecraft.getInstance()
-
-        val player = minecraft.player ?: return ThrowResult.NotEnoughItems
-        val gameMode = minecraft.gameMode ?: return ThrowResult.NotEnoughItems
-
-        if (!player.canDropItems()) {
-            return ThrowResult.Throttled
-        }
-
-        val isInContainer = minecraft.gui.screen() is AbstractContainerScreen<*>
-                && minecraft.gui.screen() !is CreativeModeInventoryScreen
-        if (player.hasInfiniteMaterials() && !isInContainer) {
-            val stackToDrop = ItemStack(Items.COBBLESTONE)
-
-            player.drop(stackToDrop, true, Prediction.PREDICTED)
-            gameMode.handleCreativeModeItemDrop(stackToDrop)
-
-            return ThrowResult.Success
-        }
-
-        if (!player.containerMenu.carried.isEmpty) {
-            return ThrowResult.Busy
-        }
-
-        val slot = findBestThrowSlot(player, player.containerMenu.slots) ?: return ThrowResult.NotEnoughItems
-        gameMode.handleContainerInput(
-            player.containerMenu.containerId,
-            slot.index,
-            0,
-            ContainerInput.THROW,
-            player
-        )
-
-        return ThrowResult.Success
-    }
-
-    private fun findBestThrowSlot(player: LocalPlayer, slots: List<Slot>): Slot? {
-        val eligible = slots.filter { slot ->
-            slot.hasItem()
-                    && slot !is ICreativeSlot
-                    && slot.allowModification(player)
-                    && !EnchantmentHelper.has(slot.item, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)
-                    && slot.item.item != Items.CHORUS_FRUIT
-        }
-
-        if (eligible.isEmpty()) return null
-
-        val countsByItem = mutableMapOf<Item, Int>()
-
-        for (slot in eligible) {
-            val item = slot.item.item
-
-            countsByItem[item] = (countsByItem[item] ?: 0) + slot.item.count
-        }
-
-        val preferredItem = countsByItem.entries.maxWith(
-            compareBy<Map.Entry<Item, Int>> { it.key.defaultMaxStackSize }.thenBy { it.value }
-        ).key
-
-        return eligible.first { it.item.item == preferredItem }
     }
 
     private fun maintainOrReset(callType: RngCallType, calls: Int) {

@@ -7,7 +7,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 object SeedLatticeSolver {
-    private const val DIM = 10
+    private const val DIMENSION = 10
     private const val FLOAT_SCALE = (1 shl 24).toFloat()
     private const val FINAL_SEED_MULTIPLIER = 0x641598C21879L
     private const val FINAL_SEED_ADDEND = 0x60DD589D4B7EL
@@ -39,125 +39,125 @@ object SeedLatticeSolver {
         71300602445348L
     )
 
-    private val mu = Array(DIM) { DoubleArray(DIM) }
-    private val bStarNormSq = DoubleArray(DIM)
-    private val bStarProj = Array(DIM) { DoubleArray(DIM) }
+    private val gramSchmidtCoefficients = Array(DIMENSION) { DoubleArray(DIMENSION) }
+    private val orthogonalNormSquared = DoubleArray(DIMENSION)
+    private val orthogonalProjection = Array(DIMENSION) { DoubleArray(DIMENSION) }
 
     init {
-        val bStar = Array(DIM) { DoubleArray(DIM) }
+        val orthogonalBasis = Array(DIMENSION) { DoubleArray(DIMENSION) }
 
-        for (i in 0 until DIM) {
-            for (d in 0 until DIM) {
-                bStar[i][d] = BASIS[i][d].toDouble()
+        for (i in 0 until DIMENSION) {
+            for (d in 0 until DIMENSION) {
+                orthogonalBasis[i][d] = BASIS[i][d].toDouble()
             }
 
             for (j in 0 until i) {
-                var dot = 0.0
-                for (d in 0 until DIM) {
-                    dot += BASIS[i][d] * bStar[j][d]
+                var dotProduct = 0.0
+                for (d in 0 until DIMENSION) {
+                    dotProduct += BASIS[i][d] * orthogonalBasis[j][d]
                 }
 
-                val factor = dot / bStarNormSq[j]
-                mu[i][j] = factor
+                val factor = dotProduct / orthogonalNormSquared[j]
+                gramSchmidtCoefficients[i][j] = factor
 
-                for (d in 0 until DIM) {
-                    bStar[i][d] -= factor * bStar[j][d]
+                for (d in 0 until DIMENSION) {
+                    orthogonalBasis[i][d] -= factor * orthogonalBasis[j][d]
                 }
             }
 
-            var normSq = 0.0
-            for (d in 0 until DIM) {
-                normSq += bStar[i][d] * bStar[i][d]
+            var normSquared = 0.0
+            for (d in 0 until DIMENSION) {
+                normSquared += orthogonalBasis[i][d] * orthogonalBasis[i][d]
             }
 
-            bStarNormSq[i] = normSq
+            orthogonalNormSquared[i] = normSquared
 
-            for (d in 0 until DIM) {
-                bStarProj[i][d] = bStar[i][d] / normSq
+            for (d in 0 until DIMENSION) {
+                orthogonalProjection[i][d] = orthogonalBasis[i][d] / normSquared
             }
         }
     }
 
     fun findSeeds(observations: FloatArray, maxError: Float): LongArray {
-        require(observations.size == DIM) { "Expected $DIM observations, got ${observations.size}" }
+        require(observations.size == DIMENSION) { "Expected $DIMENSION observations, got ${observations.size}" }
 
-        val lower = LongArray(DIM)
-        val upper = LongArray(DIM)
-        val target = DoubleArray(DIM)
-        var radiusSq = 0.0
+        val lower = LongArray(DIMENSION)
+        val upper = LongArray(DIMENSION)
+        val target = DoubleArray(DIMENSION)
+        var radiusSquared = 0.0
 
-        for (i in 0 until DIM) {
+        for (i in 0 until DIMENSION) {
             val minFloat = max(0f, observations[i] - maxError)
             val maxFloat = min(1f, observations[i] + maxError)
             if (minFloat >= maxFloat)
                 return LongArray(0)
 
-            val lo = (minFloat * FLOAT_SCALE).toLong() shl 24
-            val hi = (maxFloat * FLOAT_SCALE).toLong() shl 24
-            lower[i] = lo
-            upper[i] = hi
+            val lowerBound = (minFloat * FLOAT_SCALE).toLong() shl 24
+            val upperBound = (maxFloat * FLOAT_SCALE).toLong() shl 24
+            lower[i] = lowerBound
+            upper[i] = upperBound
 
-            val mid = 0.5 * (lo + hi)
-            val half = 0.5 * (hi - lo)
-            target[i] = mid - ORIGIN[i]
-            radiusSq += half * half
+            val midpoint = 0.5 * (lowerBound + upperBound)
+            val halfWidth = 0.5 * (upperBound - lowerBound)
+            target[i] = midpoint - ORIGIN[i]
+            radiusSquared += halfWidth * halfWidth
         }
 
-        val maxDistSq = radiusSq * RADIUS_MARGIN
-        val y = DoubleArray(DIM)
+        val maxDistanceSquared = radiusSquared * RADIUS_MARGIN
+        val projectedTarget = DoubleArray(DIMENSION)
 
-        for (i in 0 until DIM) {
-            var proj = 0.0
-            for (d in 0 until DIM) {
-                proj += target[d] * bStarProj[i][d]
+        for (i in 0 until DIMENSION) {
+            var projection = 0.0
+            for (d in 0 until DIMENSION) {
+                projection += target[d] * orthogonalProjection[i][d]
             }
 
-            y[i] = proj
+            projectedTarget[i] = projection
         }
 
         val results = ArrayList<Long>(2)
-        val coeffs = LongArray(DIM)
+        val coefficients = LongArray(DIMENSION)
 
-        enumerate(DIM - 1, 0.0, maxDistSq, y, coeffs, lower, upper, results)
+        enumerate(DIMENSION - 1, 0.0, maxDistanceSquared, projectedTarget, coefficients, lower, upper, results)
 
         return results.toLongArray()
     }
 
     private fun enumerate(
-        k: Int,
-        partialDistSq: Double,
-        maxDistSq: Double,
-        y: DoubleArray,
-        coeffs: LongArray,
+        level: Int,
+        partialDistanceSquared: Double,
+        maxDistanceSquared: Double,
+        projectedTarget: DoubleArray,
+        coefficients: LongArray,
         lower: LongArray,
         upper: LongArray,
         results: MutableList<Long>
     ) {
-        var centre = y[k]
-        for (j in (k + 1) until DIM) {
-            centre -= coeffs[j] * mu[j][k]
+        var centre = projectedTarget[level]
+        for (j in (level + 1) until DIMENSION) {
+            centre -= coefficients[j] * gramSchmidtCoefficients[j][level]
         }
 
-        val span = sqrt(max(0.0, maxDistSq - partialDistSq) / bStarNormSq[k])
-        val zMin = ceil(centre - span).toLong()
-        val zMax = floor(centre + span).toLong()
+        val span = sqrt(max(0.0, maxDistanceSquared - partialDistanceSquared) / orthogonalNormSquared[level])
+        val minCoefficient = ceil(centre - span).toLong()
+        val maxCoefficient = floor(centre + span).toLong()
 
-        for (z in zMin..zMax) {
-            val diff = z - centre
-            val nextDistSq = partialDistSq + diff * diff * bStarNormSq[k]
-            if (nextDistSq > maxDistSq)
+        for (candidate in minCoefficient..maxCoefficient) {
+            val offset = candidate - centre
+            val nextDistanceSquared = partialDistanceSquared + offset * offset * orthogonalNormSquared[level]
+            if (nextDistanceSquared > maxDistanceSquared)
                 continue
 
-            coeffs[k] = z
+            coefficients[level] = candidate
 
-            if (k == 0) {
-                var x0 = 0L
+            if (level == 0) {
+                var initialSeed = 0L
                 var inBounds = true
 
-                for (d in 0 until DIM) {
+                for (d in 0 until DIMENSION) {
                     var value = ORIGIN[d]
-                    for (j in 0 until DIM) {
-                        value += coeffs[j] * BASIS[j][d]
+                    for (j in 0 until DIMENSION) {
+                        value += coefficients[j] * BASIS[j][d]
                     }
 
                     if (value < lower[d] || value > upper[d]) {
@@ -166,16 +166,25 @@ object SeedLatticeSolver {
                     }
 
                     if (d == 0) {
-                        x0 = value
+                        initialSeed = value
                     }
                 }
 
                 if (inBounds) {
-                    val finalSeed = (x0 * FINAL_SEED_MULTIPLIER + FINAL_SEED_ADDEND) and PlayerRng.MASK
+                    val finalSeed = (initialSeed * FINAL_SEED_MULTIPLIER + FINAL_SEED_ADDEND) and PlayerRng.MASK
                     results.add(finalSeed)
                 }
             } else {
-                enumerate(k - 1, nextDistSq, maxDistSq, y, coeffs, lower, upper, results)
+                enumerate(
+                    level - 1,
+                    nextDistanceSquared,
+                    maxDistanceSquared,
+                    projectedTarget,
+                    coefficients,
+                    lower,
+                    upper,
+                    results
+                )
             }
         }
     }

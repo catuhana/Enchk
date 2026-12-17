@@ -1,6 +1,6 @@
 package io.github.catuhana.enchk.mixin.commands.enchant;
 
-import io.github.catuhana.enchk.enchant.EnchantmentCracker;
+import io.github.catuhana.enchk.enchant.XpSeedTracker;
 import io.github.catuhana.enchk.interfaces.IDroppableInventoryContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.DataSlot;
@@ -21,7 +21,7 @@ public abstract class EnchantmentMenuMixin extends AbstractContainerMenuMixin im
 
     @Override
     protected void enchk_onEnchantmentSetData(DataSlot slot) {
-        EnchantmentCracker.onMenuDataUpdated((EnchantmentMenu) (Object) this, slot == this.enchantmentSeed);
+        XpSeedTracker.onMenuDataUpdated((EnchantmentMenu) (Object) this, slot == this.enchantmentSeed);
     }
 
     @Override

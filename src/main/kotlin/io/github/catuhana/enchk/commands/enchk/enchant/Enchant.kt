@@ -11,9 +11,9 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
 import net.minecraft.commands.arguments.item.ItemInput
 import com.mojang.brigadier.Command as BrigadierCommand
 
-internal const val ITEM_ARG = "item"
-internal const val ENCHANTMENTS_ARG = "enchantments"
-internal const val FILTERS_ARG = "filters"
+internal const val ITEM_ARGUMENT = "item"
+internal const val ENCHANTMENTS_ARGUMENT = "enchantments"
+internal const val FILTERS_ARGUMENT = "filters"
 
 object Enchant : Command("enchant") {
     override fun LiteralArgumentBuilder<FabricClientCommandSource>.configure() {
@@ -29,28 +29,28 @@ object Simulate : Command("simulate") {
 
 private fun LiteralArgumentBuilder<FabricClientCommandSource>.configureEnchantArguments(simulate: Boolean) {
     then(
-        ClientCommands.argument(ITEM_ARG, EnchantableItemArgument)
+        ClientCommands.argument(ITEM_ARGUMENT, EnchantableItemArgument)
             .then(
                 ClientCommands.literal("exact")
                     .then(
-                        ClientCommands.argument(ENCHANTMENTS_ARG, ExactEnchantmentsArgument)
-                            .executes { executeEnchant(it, ENCHANTMENTS_ARG, simulate) }
+                        ClientCommands.argument(ENCHANTMENTS_ARGUMENT, ExactEnchantmentsArgument)
+                            .executes { executeEnchant(it, ENCHANTMENTS_ARGUMENT, simulate) }
                     )
             )
             .then(
-                ClientCommands.argument(FILTERS_ARG, EnchantmentClausesArgument)
-                    .executes { executeEnchant(it, FILTERS_ARG, simulate) }
+                ClientCommands.argument(FILTERS_ARGUMENT, EnchantmentClausesArgument)
+                    .executes { executeEnchant(it, FILTERS_ARGUMENT, simulate) }
             )
     )
 }
 
 private fun executeEnchant(
     context: CommandContext<FabricClientCommandSource>,
-    filtersArg: String,
+    filtersArgument: String,
     simulate: Boolean
 ): Int {
-    val item = context.getArgument(ITEM_ARG, ItemInput::class.java)
-    val filters = context.getArgument(filtersArg, EnchantmentFilters::class.java)
+    val item = context.getArgument(ITEM_ARGUMENT, ItemInput::class.java)
+    val filters = context.getArgument(filtersArgument, EnchantmentFilters::class.java)
     val enchantingTable = EnchantingTable.of(context.source.holderLookups())
 
     val stack = item.toStack()

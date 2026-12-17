@@ -43,17 +43,17 @@ class SimulatedPlayerInventory(inventory: Inventory) {
         if (hasSpaceFor(items[OFFHAND_INDEX], stack))
             return OFFHAND_INDEX
 
-        for (i in 0 until Inventory.INVENTORY_SIZE) {
-            if (hasSpaceFor(items[i], stack))
-                return i
+        for (slot in 0 until Inventory.INVENTORY_SIZE) {
+            if (hasSpaceFor(items[slot], stack))
+                return slot
         }
 
         return -1
     }
 
     private fun findFreeSlot(): Int {
-        for (i in 0 until Inventory.INVENTORY_SIZE) {
-            if (items[i].isEmpty) return i
+        for (slot in 0 until Inventory.INVENTORY_SIZE) {
+            if (items[slot].isEmpty) return slot
         }
 
         return -1

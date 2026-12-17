@@ -43,11 +43,15 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
     protected fun readEnchantment(): Holder<Enchantment> {
         val start = reader.cursor
 
-        val id = Identifier.read(reader)
-        val key = ResourceKey.create(Registries.ENCHANTMENT, id)
+        val identifier = Identifier.read(reader)
+        val key = ResourceKey.create(Registries.ENCHANTMENT, identifier)
         val enchantment = enchantingTable.getEnchantment(key).orElseThrow {
             reader.cursor = start
-            ResourceArgument.ERROR_UNKNOWN_RESOURCE.createWithContext(reader, id, Registries.ENCHANTMENT.identifier())
+            ResourceArgument.ERROR_UNKNOWN_RESOURCE.createWithContext(
+                reader,
+                identifier,
+                Registries.ENCHANTMENT.identifier()
+            )
         }
 
         if (!enchantingTable.isTableEnchantment(enchantment)) {
@@ -62,9 +66,9 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
         val start = reader.cursor
 
         val level = reader.readInt()
-        val def = enchantment.value()
+        val definition = enchantment.value()
 
-        if (level !in def.minLevel..def.maxLevel) {
+        if (level !in definition.minLevel..definition.maxLevel) {
             reader.cursor = start
 
             throw BAD_LEVEL.createWithContext(reader, level)
@@ -74,12 +78,12 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
     }
 
     protected fun levelsFor(enchantment: Holder<Enchantment>): Set<Int> {
-        val def = enchantment.value()
+        val definition = enchantment.value()
 
         return if (stack != null)
             enchantingTable.obtainableLevels(enchantment, stack)
         else
-            (def.minLevel..def.maxLevel).toSet()
+            (definition.minLevel..definition.maxLevel).toSet()
     }
 
     protected fun space() {
@@ -103,14 +107,14 @@ internal abstract class FilterParser<T : EnchantmentFilters>(
     }
 
     protected fun SuggestionsBuilder.suggestEnchantments(predicate: (Holder.Reference<Enchantment>) -> Boolean) {
-        val ids = enchantingTable.enchantments
+        val identifiers = enchantingTable.enchantments
             .asSequence()
             .filter { stack == null || enchantingTable.canApply(it, stack) }
             .filter(predicate)
             .map { it.key().identifier() }
             .asIterable()
 
-        suggestResources(ids)
+        suggestResources(identifiers)
     }
 
     protected companion object {
@@ -284,8 +288,8 @@ internal class EnchantmentClausesParser(
         if (none { it.conflictsWith(wildcardClause) })
             return false
 
-        val def = enchantment.value()
-        return (def.minLevel..def.maxLevel).all { level ->
+        val definition = enchantment.value()
+        return (definition.minLevel..definition.maxLevel).all { level ->
             val fixedClause = EnchantmentClause(enchantment, EnchantmentLevel.Fixed(level), negated)
             any { it.conflictsWith(fixedClause) }
         }
