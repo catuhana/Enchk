@@ -1,12 +1,11 @@
 ## Added
 
-- *No changes in this release.*
+- *No user-facing changes in this release.*
 
 ## Changed
 
-- *No changes in this release.*
+- Mark the mod compatible with Minecraft 26.4.1 on Modrinth.
 
 ## Fixed
 
-- `enchant` subcommand's `with` (and probably `without`) clauses were broken.
-
+- *No user-facing changes in this release.*

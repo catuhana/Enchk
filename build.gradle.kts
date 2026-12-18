@@ -7,7 +7,7 @@ plugins {
 val javaVersion = libs.versions.java.get()
 val minecraftVersion = libs.versions.minecraft.get()
 
-val modVersion = "2026.12.16+${minecraftVersion}"
+val modVersion = "2026.12.18+${minecraftVersion}"
 version = modVersion
 
 kotlin {
@@ -55,6 +55,7 @@ modrinth {
     versionType.set("release")
 
     environment.set("client_only")
+    gameVersions.addAll(minecraftVersion, "${minecraftVersion}.1")
 
     syncBodyFrom.set(rootProject.file("README.md").readText())
 
