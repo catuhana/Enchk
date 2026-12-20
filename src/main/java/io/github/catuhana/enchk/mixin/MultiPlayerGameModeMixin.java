@@ -40,7 +40,7 @@ public abstract class MultiPlayerGameModeMixin {
                 && menu.containerId == containerId
                 && buttonId >= 0
                 && buttonId < 3) {
-            PlayerRng.onEnchantedItem();
+            PlayerRng.onEnchantedItem(menu.getSlot(0).getItem().getItem(), buttonId);
         }
     }
 

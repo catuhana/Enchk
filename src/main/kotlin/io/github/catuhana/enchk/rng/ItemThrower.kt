@@ -29,6 +29,7 @@ import kotlin.math.min
 sealed interface ThrowResult {
     data object Success : ThrowResult
     data object Busy : ThrowResult
+    data object Throttled : ThrowResult
 
     sealed interface Failure : ThrowResult {
         fun sendError()
@@ -38,13 +39,6 @@ sealed interface ThrowResult {
         override fun sendError() {
             Chat.sendError("enchk.rng.throw.notEnoughItems")
             Chat.sendHelp("enchk.rng.throw.notEnoughItems.help")
-        }
-    }
-
-    data object Throttled : Failure {
-        override fun sendError() {
-            Chat.sendError("enchk.rng.throw.throttled")
-            Chat.sendHelp("enchk.rng.throw.throttled.help")
         }
     }
 }
@@ -93,24 +87,14 @@ object ItemThrower {
 
         var sent = 0
         var confirmed = 0
-        var isOwnThrow = false
         var unexpectedCall: RngCallType? = null
         var outcome: ThrowOutcome = ThrowOutcome.Success
-        val reportedErrors = mutableSetOf<ThrowResult.Failure>()
 
         coroutineScope {
             var workJob: Job? = null
 
             val removeRngListener = PlayerRng.addListener { event ->
-                if (isOwnThrow && event.type == RngCallType.DROP_ITEM) {
-                    if (requireCrackedRng) {
-                        event.maintained = true
-                    } else {
-                        event.maintainedEvenIfUnknown = true
-                    }
-
-                    isOwnThrow = false
-                } else if (unexpectedCall == null) {
+                if (unexpectedCall == null) {
                     unexpectedCall = event.type
                     workJob?.cancel()
                 }
@@ -137,9 +121,9 @@ object ItemThrower {
                         val batchSize = min(throwsPerTick, count - sent)
 
                         for (_ in 0 until batchSize) {
-                            isOwnThrow = true
-                            val result = throwItem(minecraft)
-                            isOwnThrow = false
+                            val result = PlayerRng.expectDrop(allowUncracked = !requireCrackedRng) {
+                                throwItem(minecraft)
+                            }
 
                             if (unexpectedCall != null) {
                                 return@launch
@@ -150,14 +134,12 @@ object ItemThrower {
                                     onThrown(++sent, count)
                                 }
 
-                                ThrowResult.Busy -> break
+                                ThrowResult.Busy,
+                                ThrowResult.Throttled -> break
 
                                 is ThrowResult.NotEnoughItems -> {
                                     if (!waitForItems) {
-                                        if (reportedErrors.add(result)) {
-                                            result.sendError()
-                                        }
-
+                                        result.sendError()
                                         outcome = ThrowOutcome.Failed(result)
 
                                         return@launch
@@ -165,16 +147,6 @@ object ItemThrower {
 
                                     onWaitingForItems()
                                     break
-                                }
-
-                                is ThrowResult.Throttled -> {
-                                    if (reportedErrors.add(result)) {
-                                        result.sendError()
-                                    }
-
-                                    outcome = ThrowOutcome.Failed(result)
-
-                                    return@launch
                                 }
                             }
                         }

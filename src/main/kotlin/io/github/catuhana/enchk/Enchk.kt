@@ -5,7 +5,6 @@ import io.github.catuhana.enchk.async.EnchkActions
 import io.github.catuhana.enchk.async.ServerRoundTrip
 import io.github.catuhana.enchk.commands.enchk.Enchk
 import io.github.catuhana.enchk.commands.registerCommands
-import io.github.catuhana.enchk.enchant.EnchantmentCracker
 import io.github.catuhana.enchk.enchant.XpSeedTracker
 import io.github.catuhana.enchk.rng.PlayerRng
 import io.github.catuhana.enchk.rng.ServerBrand
@@ -25,7 +24,6 @@ object Enchk : ClientModInitializer {
             ServerRoundTrip,
             PlayerRng,
             XpSeedTracker,
-            EnchantmentCracker,
             ServerBrand
         )
 

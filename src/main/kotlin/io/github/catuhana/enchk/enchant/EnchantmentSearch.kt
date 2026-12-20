@@ -5,11 +5,7 @@ import io.github.catuhana.enchk.commands.enchk.enchant.EnchantmentLevel
 import io.github.catuhana.enchk.rng.PlayerRng
 import io.github.catuhana.enchk.util.keyOrThrow
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
@@ -44,9 +40,9 @@ data class ManipulateResult(
 }
 
 object EnchantmentSearch {
-    const val MAX_BOOKSHELVES = 15
     const val SLOT_COUNT = 3
 
+    private const val MAX_BOOKSHELVES = 15
     private const val MIN_BOOKSHELVES = 0
     private const val MIN_LEVEL = 1
     private const val MAX_LEVEL = 30
@@ -77,6 +73,9 @@ object EnchantmentSearch {
         (enchantment.maxLevel downTo enchantment.minLevel).firstOrNull { level ->
             power in enchantment.getMinCost(level)..enchantment.getMaxCost(level)
         }
+
+    fun bookshelvesMatch(actual: Int, expected: Int): Boolean =
+        actual == expected || (actual > MAX_BOOKSHELVES && expected == MAX_BOOKSHELVES)
 
     fun countBookshelves(level: Level, tablePosition: BlockPos): Int {
         var count = 0

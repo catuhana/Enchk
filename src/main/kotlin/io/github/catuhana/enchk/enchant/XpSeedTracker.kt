@@ -2,10 +2,9 @@ package io.github.catuhana.enchk.enchant
 
 import io.github.catuhana.enchk.Enchk.logger
 import io.github.catuhana.enchk.Registrable
-import io.github.catuhana.enchk.rng.PlayerCrackState
 import io.github.catuhana.enchk.rng.PlayerRng
-import io.github.catuhana.enchk.rng.RngCallEvent
 import io.github.catuhana.enchk.rng.RngCallType
+import io.github.catuhana.enchk.rng.RngEvent
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -50,7 +49,10 @@ internal object XpSeedTracker : Registrable {
         private set
 
     val crackedXpSeed: Int?
-        get() = (state as? XpSeedState.Cracked)?.xpSeed
+        get() = when (val current = state) {
+            is XpSeedState.Cracked -> current.xpSeed
+            else -> null
+        }
 
     private data class PendingAutoSample(val menu: EnchantmentMenu, var remainingTicks: Int)
 
@@ -108,7 +110,7 @@ internal object XpSeedTracker : Registrable {
             tickAutoSample(client)
         }
 
-        PlayerRng.addListener { onRngCall(it) }
+        PlayerRng.addListener { onRngEvent(it) }
     }
 
     fun reset() {
@@ -185,7 +187,6 @@ internal object XpSeedTracker : Registrable {
 
         if (!matches) {
             reset()
-            EnchantmentCracker.clearTargets()
             PlayerRng.reset(RngCallType.DESYNC)
         }
     }
@@ -301,7 +302,7 @@ internal object XpSeedTracker : Registrable {
 
                 state = XpSeedState.Cracked(crackedSeed)
 
-                onXpSeedCracked(crackedSeed)
+                PlayerRng.onXpSeedCracked(crackedSeed)
             }
 
             else -> {
@@ -363,81 +364,10 @@ internal object XpSeedTracker : Registrable {
         return true
     }
 
-    /**
-     * 2-enchant player-seed cracking fallback: derives the 48-bit player LCG seed from
-     * two consecutive cracked 32-bit XP seeds.
-     */
-    private fun onXpSeedCracked(xpSeed: Int) {
-        when (val playerState = PlayerRng.state) {
-            PlayerCrackState.EnchantmentCracking1 -> {
-                PlayerRng.updateState(PlayerCrackState.HalfCracked(xpSeed))
-            }
+    private fun onRngEvent(event: RngEvent) {
+        if (event !is RngEvent.Enchanted) return
 
-            is PlayerCrackState.EnchantmentCracking2 -> {
-                val firstXpSeed = playerState.firstXpSeed
-
-                val firstMax = firstXpSeed.toUInt().toLong() + 1L
-                val firstMin = firstXpSeed.toUInt().toLong()
-                val secondMax = xpSeed.toUInt().toLong() + 1L
-
-                val firstCoefficient = (24667315L * firstMax + 18218081L * secondMax) shr 32
-                val secondCoefficient = (-4824621L * firstMin + 7847617L * secondMax) shr 32
-
-                var seed = (7847617L * firstCoefficient - 18218081L * secondCoefficient) and PlayerRng.MASK
-                var valid = (seed ushr 16).toInt() == firstXpSeed
-                seed = (seed * PlayerRng.MULTIPLIER + PlayerRng.ADDEND) and PlayerRng.MASK
-
-                if ((seed ushr 16).toInt() != xpSeed) {
-                    valid = false
-                }
-
-                if (valid) {
-                    PlayerRng.setCracked(seed)
-                } else {
-                    PlayerRng.resetSilently()
-
-                    logger.warn(
-                        "Invalid player RNG information from consecutive XP seeds. Has the server got unknown mods, is there a desync, or has an operator used /give?"
-                    )
-                }
-            }
-
-            else -> Unit
-        }
-    }
-
-    private fun onRngCall(event: RngCallEvent) {
-        if (event.type != RngCallType.ENCHANTING) return
-
-        when (val playerState = PlayerRng.state) {
-            is PlayerCrackState.Cracked -> {
-                val nextXpSeed = PlayerRng.peekNextInt(playerState.seed)
-
-                state = XpSeedState.Cracked(nextXpSeed)
-                event.maintained = true
-            }
-
-            is PlayerCrackState.HalfCracked -> {
-                state = XpSeedState.Uncracked
-
-                PlayerRng.updateState(PlayerCrackState.EnchantmentCracking2(playerState.firstXpSeed))
-
-                event.maintainedEvenIfUnknown = true
-            }
-
-            PlayerCrackState.Uncracked,
-            PlayerCrackState.EnchantmentCracking1,
-            is PlayerCrackState.EnchantmentCracking2 -> {
-                state = XpSeedState.Uncracked
-
-                PlayerRng.updateState(PlayerCrackState.EnchantmentCracking1)
-
-                event.maintainedEvenIfUnknown = true
-            }
-
-            PlayerCrackState.Cracking -> return
-        }
-
+        state = event.nextXpSeed?.let(XpSeedState::Cracked) ?: XpSeedState.Uncracked
         clearAutoSample()
     }
 }

@@ -1,12 +1,12 @@
 package io.github.catuhana.enchk.rng
 
+import io.github.catuhana.enchk.Enchk.logger
 import io.github.catuhana.enchk.Registrable
 import io.github.catuhana.enchk.util.Chat
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
-import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.ExperienceOrb
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.ItemUseAnimation
 import net.minecraft.world.item.component.Consumable
@@ -28,7 +29,6 @@ import kotlin.math.max
 
 sealed interface PlayerCrackState {
     val translationKey: String
-    val knowsSeed: Boolean get() = this is Cracked
 
     data object Uncracked : PlayerCrackState {
         override val translationKey = "enchk.rng.state.uncracked"
@@ -85,29 +85,43 @@ enum class RngCallType(key: String) {
     val resetMessage: Component = Component.translatable("enchk.rng.reset.$key")
 }
 
-class RngCallEvent(val type: RngCallType, var maintained: Boolean) {
-    var maintainedEvenIfUnknown: Boolean = false
+sealed interface RngEvent {
+    val type: RngCallType
+
+    data class Maintained(override val type: RngCallType) : RngEvent
+
+    data class Enchanted(val nextXpSeed: Int?, val item: Item, val slot: Int) : RngEvent {
+        override val type: RngCallType = RngCallType.ENCHANTING
+    }
+
+    data class Reset(override val type: RngCallType) : RngEvent
 }
 
-fun interface RngCallListener {
-    fun onRngCall(event: RngCallEvent)
+fun interface RngEventListener {
+    fun onRngEvent(event: RngEvent)
 }
 
 internal object PlayerRng : Registrable {
-    const val MULTIPLIER: Long = 0x5DEECE66DL
-    const val ADDEND: Long = 0xBL
+    private const val MULTIPLIER: Long = 0x5DEECE66DL
+    private const val ADDEND: Long = 0xBL
     const val MASK: Long = (1L shl 48) - 1
 
     private const val INVERSE_MULTIPLIER_4: Long = 0xDBA6ED0471F1L
     private const val INVERSE_ADDEND_4: Long = 0x25493D2C3B3CL
 
-    private val listeners = CopyOnWriteArrayList<RngCallListener>()
+    private data class ExpectedDrop(val allowUncracked: Boolean)
+
+    private val listeners = CopyOnWriteArrayList<RngEventListener>()
+    private var expectedDrop: ExpectedDrop? = null
 
     var state: PlayerCrackState = PlayerCrackState.Uncracked
         private set
 
     val currentSeed: Long?
-        get() = (state as? PlayerCrackState.Cracked)?.seed
+        get() = when (val current = state) {
+            is PlayerCrackState.Cracked -> current.seed
+            else -> null
+        }
 
     override fun register() {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
@@ -144,10 +158,21 @@ internal object PlayerRng : Registrable {
         }
     }
 
-    fun addListener(listener: RngCallListener): () -> Unit {
+    fun addListener(listener: RngEventListener): () -> Unit {
         listeners.add(listener)
 
         return { listeners.remove(listener) }
+    }
+
+    fun <T> expectDrop(allowUncracked: Boolean, block: () -> T): T {
+        val previous = expectedDrop
+        expectedDrop = ExpectedDrop(allowUncracked)
+
+        return try {
+            block()
+        } finally {
+            expectedDrop = previous
+        }
     }
 
     fun beginCracking() {
@@ -158,12 +183,51 @@ internal object PlayerRng : Registrable {
         state = PlayerCrackState.Cracked(seed and MASK)
     }
 
-    fun updateState(newState: PlayerCrackState) {
-        state = newState
-    }
-
     fun resetSilently() {
         state = PlayerCrackState.Uncracked
+    }
+
+    /**
+     * 2-enchant player-seed cracking fallback: derives the 48-bit player LCG seed from
+     * two consecutive cracked 32-bit XP seeds.
+     */
+    fun onXpSeedCracked(xpSeed: Int) {
+        when (val current = state) {
+            PlayerCrackState.EnchantmentCracking1 -> {
+                state = PlayerCrackState.HalfCracked(xpSeed)
+            }
+
+            is PlayerCrackState.EnchantmentCracking2 -> {
+                val firstXpSeed = current.firstXpSeed
+
+                val firstMax = firstXpSeed.toUInt().toLong() + 1L
+                val firstMin = firstXpSeed.toUInt().toLong()
+                val secondMax = xpSeed.toUInt().toLong() + 1L
+
+                val firstCoefficient = (24667315L * firstMax + 18218081L * secondMax) shr 32
+                val secondCoefficient = (-4824621L * firstMin + 7847617L * secondMax) shr 32
+
+                var seed = (7847617L * firstCoefficient - 18218081L * secondCoefficient) and MASK
+                var valid = (seed ushr 16).toInt() == firstXpSeed
+                seed = (seed * MULTIPLIER + ADDEND) and MASK
+
+                if ((seed ushr 16).toInt() != xpSeed) {
+                    valid = false
+                }
+
+                if (valid) {
+                    setCracked(seed)
+                } else {
+                    resetSilently()
+
+                    logger.warn(
+                        "Invalid player RNG information from consecutive XP seeds. Has the server got unknown mods, is there a desync, or has an operator used /give?"
+                    )
+                }
+            }
+
+            else -> Unit
+        }
     }
 
     fun advanceSeed(seed: Long, calls: Long): Long {
@@ -193,17 +257,37 @@ internal object PlayerRng : Registrable {
         (((seed * MULTIPLIER + ADDEND) and MASK) ushr 16).toInt()
 
     fun unthrowItem() {
-        val cracked = state as? PlayerCrackState.Cracked ?: return
-        state = PlayerCrackState.Cracked((cracked.seed * INVERSE_MULTIPLIER_4 + INVERSE_ADDEND_4) and MASK)
+        val current = state
+        if (current is PlayerCrackState.Cracked) {
+            state = PlayerCrackState.Cracked((current.seed * INVERSE_MULTIPLIER_4 + INVERSE_ADDEND_4) and MASK)
+        }
     }
 
     @JvmStatic
     fun reset(reason: RngCallType) {
-        resetInternal(reason, notifyListeners = true)
+        clearAndWarnIfTracked(reason)
+        notifyListeners(RngEvent.Reset(reason))
     }
 
     @JvmStatic
     fun onDropItem() {
+        val drop = expectedDrop
+        if (drop != null) {
+            expectedDrop = null
+
+            when (val current = state) {
+                is PlayerCrackState.Cracked -> {
+                    state = PlayerCrackState.Cracked(advanceSeed(current.seed, 4L))
+
+                    return
+                }
+
+                else -> {
+                    if (drop.allowUncracked) return
+                }
+            }
+        }
+
         maintainOrReset(RngCallType.DROP_ITEM, calls = 4)
     }
 
@@ -215,37 +299,38 @@ internal object PlayerRng : Registrable {
             else -> RngCallType.CONSUME
         }
 
-        val event = RngCallEvent(callType, maintained = state.knowsSeed)
-        notifyListeners(event)
+        val event = when (val current = state) {
+            is PlayerCrackState.Cracked -> {
+                if (remainingTicks > 0 || particleCount == 16) {
+                    val soundCalls = when {
+                        consumable.sound().isEmpty -> 0
+                        consumable.animation() == ItemUseAnimation.DRINK -> 1
+                        else -> 3
+                    }
+                    val particleCalls = if (consumable.hasConsumeParticles()) particleCount * 4 else 0
+                    val finishFoodCalls = if (particleCount == 16 && stack.has(DataComponents.FOOD)) {
+                        if (consumable.sound().isEmpty) 1 else 3
+                    } else {
+                        0
+                    }
 
-        val current = state
-        when {
-            event.maintained && current is PlayerCrackState.Cracked -> {
-                if (remainingTicks <= 0 && particleCount != 16) {
-                    return
+                    val calls = soundCalls + particleCalls + finishFoodCalls
+                    if (calls > 0) {
+                        state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
+                    }
                 }
 
-                val soundCalls = when {
-                    consumable.sound().isEmpty -> 0
-                    consumable.animation() == ItemUseAnimation.DRINK -> 1
-                    else -> 3
-                }
-                val particleCalls = if (consumable.hasConsumeParticles()) particleCount * 4 else 0
-                val finishFoodCalls = if (particleCount == 16 && stack.has(DataComponents.FOOD)) {
-                    if (consumable.sound().isEmpty) 1 else 3
-                } else {
-                    0
-                }
-
-                val calls = soundCalls + particleCalls + finishFoodCalls
-                if (calls > 0) {
-                    state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
-                }
+                RngEvent.Maintained(callType)
             }
 
-            event.maintainedEvenIfUnknown -> Unit
-            else -> resetInternal(callType, notifyListeners = false)
+            else -> {
+                clearAndWarnIfTracked(callType)
+
+                RngEvent.Reset(callType)
+            }
         }
+
+        notifyListeners(event)
 
         if (particleCount == 16) {
             onConsumeEffects(consumable)
@@ -285,8 +370,34 @@ internal object PlayerRng : Registrable {
     }
 
     @JvmStatic
-    fun onEnchantedItem() {
-        maintainOrReset(RngCallType.ENCHANTING, calls = 1)
+    fun onEnchantedItem(item: Item, slot: Int) {
+        when (val current = state) {
+            is PlayerCrackState.Cracked -> {
+                val nextSeed = advanceSeed(current.seed, 1L)
+                val nextXpSeed = (nextSeed ushr 16).toInt()
+                state = PlayerCrackState.Cracked(nextSeed)
+
+                notifyListeners(RngEvent.Enchanted(nextXpSeed, item, slot))
+            }
+
+            is PlayerCrackState.HalfCracked -> {
+                state = PlayerCrackState.EnchantmentCracking2(current.firstXpSeed)
+
+                notifyListeners(RngEvent.Enchanted(nextXpSeed = null, item, slot))
+            }
+
+            PlayerCrackState.Uncracked,
+            PlayerCrackState.EnchantmentCracking1,
+            is PlayerCrackState.EnchantmentCracking2 -> {
+                state = PlayerCrackState.EnchantmentCracking1
+
+                notifyListeners(RngEvent.Enchanted(nextXpSeed = null, item, slot))
+            }
+
+            PlayerCrackState.Cracking -> {
+                reset(RngCallType.ENCHANTING)
+            }
+        }
     }
 
     @JvmStatic
@@ -299,42 +410,34 @@ internal object PlayerRng : Registrable {
     }
 
     private fun maintainOrReset(callType: RngCallType, calls: Int) {
-        val event = RngCallEvent(callType, maintained = state.knowsSeed)
-
-        notifyListeners(event)
-
-        val current = state
-        when {
-            event.maintained && current is PlayerCrackState.Cracked -> {
+        val event = when (val current = state) {
+            is PlayerCrackState.Cracked -> {
                 state = PlayerCrackState.Cracked(advanceSeed(current.seed, calls.toLong()))
+
+                RngEvent.Maintained(callType)
             }
 
-            event.maintainedEvenIfUnknown -> Unit
+            else -> {
+                clearAndWarnIfTracked(callType)
 
-            else -> resetInternal(callType, notifyListeners = false)
+                RngEvent.Reset(callType)
+            }
         }
+
+        notifyListeners(event)
     }
 
-    private fun resetInternal(reason: RngCallType, notifyListeners: Boolean) {
-        if (notifyListeners) {
-            notifyListeners(RngCallEvent(reason, maintained = false))
-        }
-
+    private fun clearAndWarnIfTracked(reason: RngCallType) {
         if (state !is PlayerCrackState.Uncracked) {
-            Chat.sendFeedback(
-                Component.translatable("enchk.rng.reset", reason.resetMessage)
-                    .withStyle(ChatFormatting.RED)
-                    .append(" ")
-                    .append(Chat.syncButton("enchk.commands.button.resync"))
-            )
+            Chat.sendError("enchk.rng.reset", reason.resetMessage)
 
             state = PlayerCrackState.Uncracked
         }
     }
 
-    private fun notifyListeners(event: RngCallEvent) {
+    private fun notifyListeners(event: RngEvent) {
         for (listener in listeners) {
-            listener.onRngCall(event)
+            listener.onRngEvent(event)
         }
     }
 

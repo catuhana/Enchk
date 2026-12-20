@@ -11,9 +11,11 @@ import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.EnchantmentMenu;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -21,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+@NullMarked
 @Mixin(EnchantmentScreen.class)
 public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<EnchantmentMenu> {
     @Unique
@@ -31,6 +34,9 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
 
     @Unique
     private @Nullable Button enchk_checkCluesButton;
+
+    @Unique
+    private EnchantmentOverlay.@Nullable PredictionsArea enchk_predictionsArea;
 
     public EnchantmentScreenMixin(EnchantmentMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -58,6 +64,8 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
                 _ -> XpSeedTracker.addSeedInfoManual(Minecraft.getInstance().level, this.menu)
         ).size(EnchantmentOverlay.CHECK_BUTTON_WIDTH, EnchantmentOverlay.CHECK_BUTTON_HEIGHT).build());
 
+        this.enchk_predictionsArea = addRenderableWidget(EnchantmentOverlay.createPredictionsArea());
+
         this.enchk_updateLayout();
     }
 
@@ -66,7 +74,23 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
         if (this.enchk_checkCluesButton != null) {
             this.enchk_checkCluesButton.setVisible(EnchantmentOverlay.shouldShowCheckCluesButton(this.width));
         }
-        EnchantmentOverlay.extract(graphics, this.menu, this.width, this.leftPos, this.topPos);
+        EnchantmentOverlay.extract(
+                graphics,
+                this.menu,
+                this.width,
+                this.leftPos,
+                this.topPos,
+                this.enchk_predictionsArea
+        );
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (EnchantmentOverlay.handleMouseClicked(event, this.width, this.leftPos, this.topPos)) {
+            return true;
+        }
+
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -98,6 +122,10 @@ public abstract class EnchantmentScreenMixin extends AbstractContainerScreen<Enc
                     EnchantmentOverlay.checkCluesButtonY(this.topPos)
             );
             this.enchk_checkCluesButton.setVisible(EnchantmentOverlay.shouldShowCheckCluesButton(this.width));
+        }
+
+        if (this.enchk_predictionsArea != null && !EnchantmentOverlay.canShowPanel(this.width)) {
+            this.enchk_predictionsArea.setVisible(false);
         }
     }
 }

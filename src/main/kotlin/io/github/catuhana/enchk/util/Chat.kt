@@ -54,12 +54,21 @@ object Chat {
     fun cancelButton(): MutableComponent =
         actionButton("enchk.commands.button.cancel", "/enchk cancel", ChatFormatting.RED)
 
-    fun syncButton(key: String = "enchk.commands.button.sync"): MutableComponent =
-        actionButton(key, "/enchk sync", ChatFormatting.LIGHT_PURPLE)
-
     fun enchantButton(command: String): MutableComponent =
         actionButton("enchk.commands.button.enchant", command, ChatFormatting.GREEN)
 
-    fun withHover(base: MutableComponent, tooltip: Component): MutableComponent =
-        base.withStyle { it.withHoverEvent(HoverEvent.ShowText(tooltip)) }
+    fun retryButton(command: String): MutableComponent =
+        actionButton("enchk.commands.button.retry", command, ChatFormatting.YELLOW)
+
+    fun withCopyHover(base: MutableComponent, tooltip: Component, copyText: String): MutableComponent {
+        val fullTooltip = tooltip.copy()
+            .append("\n")
+            .append(Component.translatable("enchk.tooltip.clickToCopy").withStyle(ChatFormatting.DARK_GRAY))
+
+        return base.withStyle { style ->
+            style
+                .withHoverEvent(HoverEvent.ShowText(fullTooltip))
+                .withClickEvent(ClickEvent.CopyToClipboard(copyText))
+        }
+    }
 }

@@ -1,6 +1,5 @@
 package io.github.catuhana.enchk.rng
 
-import io.github.catuhana.enchk.async.EnchkActions
 import io.github.catuhana.enchk.util.Chat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,10 +13,6 @@ object SeedCracker {
 
     // Computed by brute-forcing all 48-bit seeds for item-drop horizontal velocity quantisation error.
     private const val MAX_ERROR = 0.00883889f
-
-    fun start(): Boolean = EnchkActions.launch("sync") {
-        crackInline()
-    }
 
     /**
      * Cracks the 48-bit player RNG seed within the caller's active action coroutine,
@@ -58,16 +53,14 @@ object SeedCracker {
                 )
 
                 when (outcome) {
-                    is ThrowOutcome.Failed -> {
-                        PlayerRng.resetSilently()
-                        return null
-                    }
+                    is ThrowOutcome.Failed -> return null
 
                     is ThrowOutcome.UnexpectedRng -> {
                         Chat.sendError(
                             "enchk.commands.subcommand.sync.unexpectedCall",
                             outcome.callType.resetMessage
                         )
+
                         return null
                     }
 
@@ -88,13 +81,14 @@ object SeedCracker {
 
                     PlayerRng.setCracked(seed)
 
+                    val seedHex = "%012X".format(seed)
                     val seedHover = Component.translatable(
                         "enchk.commands.subcommand.sync.success.seed",
-                        Component.literal("%012X".format(seed)).withStyle(ChatFormatting.LIGHT_PURPLE)
+                        Component.literal(seedHex).withStyle(ChatFormatting.LIGHT_PURPLE)
                     ).withStyle(ChatFormatting.GRAY)
 
                     Chat.sendFeedback(
-                        Chat.withHover(
+                        Chat.withCopyHover(
                             Component.translatable("enchk.commands.subcommand.sync.success")
                                 .withStyle(ChatFormatting.GREEN)
                                 .append(" ")
@@ -102,7 +96,8 @@ object SeedCracker {
                                     Component.translatable("enchk.commands.subcommand.sync.success.detail")
                                         .withStyle(ChatFormatting.GRAY)
                                 ),
-                            seedHover
+                            seedHover,
+                            seedHex
                         )
                     )
 
@@ -110,7 +105,6 @@ object SeedCracker {
                 }
             }
 
-            PlayerRng.resetSilently()
             Chat.sendError("enchk.commands.subcommand.sync.failed")
             Chat.sendHelp("enchk.commands.subcommand.sync.failed.help")
 
