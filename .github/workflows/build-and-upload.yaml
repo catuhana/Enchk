@@ -2,6 +2,7 @@ name: Build and Upload
 
 on:
   push:
+    branches: "**"
     paths-ignore: &ignored_paths
       - .gitattributes
       - .gitignore
@@ -34,13 +35,14 @@ jobs:
         uses: ./.github/actions/set-up-env
 
       - name: Build JAR
-        run: ./gradlew build
+        id: build
+        run: ./gradlew build exportJarPath
 
-      - name: Upload JAR as an artifact
+      - name: Upload JAR as an artefact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          # TODO: This should be the exact file name.
-          path: build/libs/Enchk-*.jar
+          path: ${{ steps.build.outputs.jar-path }}
+          if-no-files-found: error
           archive: false
 
       # TODO: Add actions/attest-build-provenance.

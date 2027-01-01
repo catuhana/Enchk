@@ -7,7 +7,25 @@ plugins {
 val javaVersion = libs.versions.java.get()
 val minecraftVersion = libs.versions.minecraft.get()
 
-val modVersion = "2026.12.18+${minecraftVersion}"
+val gitMetadata = run {
+    fun git(vararg args: String) = providers.exec {
+        commandLine("git", *args)
+        isIgnoreExitValue = true
+    }.run {
+        if (result.get().exitValue == 0)
+            standardOutput.asText.get().trim()
+        else
+            ""
+    }
+
+    val hash = git("rev-parse", "--short", "HEAD").ifEmpty { return@run "nogit" }
+    if (git("status", "--porcelain").isNotEmpty())
+        "$hash-dirty"
+    else
+        hash
+}
+
+val modVersion = "27.1.0+${minecraftVersion}.${gitMetadata}"
 version = modVersion
 
 kotlin {
@@ -88,5 +106,18 @@ tasks {
 
     named("modrinth") {
         dependsOn(modrinthSyncBody)
+    }
+
+    register("exportJarPath") {
+        val jarFile = jar.flatMap { it.archiveFile }
+        val projectDir = layout.projectDirectory.asFile
+
+        doLast {
+            val path = jarFile.get().asFile.relativeTo(projectDir).invariantSeparatorsPath
+
+            System.getenv("GITHUB_OUTPUT")?.takeIf { it.isNotBlank() }?.let { out ->
+                File(out).appendText("jar-path=${path}\n")
+            } ?: println(path)
+        }
     }
 }
