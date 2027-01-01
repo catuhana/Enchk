@@ -1,0 +1,53 @@
+name: Build and Upload
+
+on:
+  push:
+    paths-ignore: &ignored_paths
+      - .gitattributes
+      - .gitignore
+      - AGENTS.md
+      - CHANGELOG.md
+      - LICENCE
+      - README.md
+      - TODO.md
+
+  pull_request:
+    branches: main
+    paths-ignore: *ignored_paths
+
+  workflow_dispatch:
+    inputs:
+      dispatch_reason:
+        description: Reason for manually triggering the workflow.
+        type: string
+        required: true
+
+jobs:
+  build-and-upload:
+    name: Build and Upload
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+
+      - name: Build JAR
+        run: ./gradlew build
+
+      - name: Upload JAR as an artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          # TODO: When we switch to a new versioning scheme where we can include
+          # the commit hash, include it in the name.
+          name: Enchk
+          # TODO: This should be the exact file name when above is done.
+          path: build/libs/Enchk-*.jar
+          archive: false
