@@ -21,6 +21,11 @@ jobs:
         id: build
         run: ./gradlew build exportJarPath
 
+      - name: Generate attestation
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ steps.build.outputs.jar-path }}
+
       - name: Create a GitHub Release
         env:
           GITHUB_TOKEN: ${{ github.token }}

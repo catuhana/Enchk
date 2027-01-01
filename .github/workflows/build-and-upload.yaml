@@ -27,6 +27,10 @@ jobs:
   build-and-upload:
     name: Build and Upload
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,4 +49,7 @@ jobs:
           if-no-files-found: error
           archive: false
 
-      # TODO: Add actions/attest-build-provenance.
+      - name: Generate attestation
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ steps.build.outputs.jar-path }}
