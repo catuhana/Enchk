@@ -10,8 +10,6 @@
 
 - Removed the `/enchk sync` command; `/enchk simulate` now syncs automatically just like `/enchk enchant`.
 - Zero-throw matches now display `Dummy enchant only` instead of `0 throws (~0.0s)`.
-- Enchantment searches now automatically restart if a maintained RNG action (such as eating or equipping armour) occurs
-  mid-search.
 
 ## Fixed
 

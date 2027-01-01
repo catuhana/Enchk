@@ -37,7 +37,7 @@ internal object EnchantmentCracker {
     )
 
     private sealed interface SearchOutcome {
-        data class Completed(val result: ManipulateResult?, val crackedXpSeed: Int?) : SearchOutcome
+        data class Completed(val result: ManipulateResult?) : SearchOutcome
         data class UnexpectedRng(val callType: RngCallType) : SearchOutcome
     }
 
@@ -120,20 +120,29 @@ internal object EnchantmentCracker {
         val enchantmentRegistry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
 
         withRunScope { runToken ->
-            val prepared = prepareSearch(runToken, stack, filters, enchantmentRegistry) ?: return@withRunScope
+            (val playerSeed, val crackedXpSeed, val preMatchedNoDummy) = prepareSearch(
+                runToken,
+                stack,
+                filters,
+                enchantmentRegistry
+            ) ?: return@withRunScope
 
-            var resolvedXpSeed = prepared.crackedXpSeed
-            val result = if (prepared.preMatchedNoDummy != null) {
-                prepared.preMatchedNoDummy
+            val result = if (preMatchedNoDummy != null) {
+                preMatchedNoDummy
             } else {
                 sendStartingFeedback("enchk.commands.subcommand.enchant.starting")
                 setRunState(runToken, ManipulationState.Searching)
 
-                when (val outcome = searchGuarded(stack, filters, enchantmentRegistry)) {
-                    is SearchOutcome.Completed -> {
-                        resolvedXpSeed = outcome.crackedXpSeed
-                        outcome.result
-                    }
+                when (
+                    val outcome = searchGuarded(
+                        stack,
+                        filters,
+                        playerSeed,
+                        crackedXpSeed,
+                        enchantmentRegistry
+                    )
+                ) {
+                    is SearchOutcome.Completed -> outcome.result
 
                     is SearchOutcome.UnexpectedRng -> {
                         sendUnexpectedCallError(outcome.callType, retryCommand)
@@ -152,7 +161,7 @@ internal object EnchantmentCracker {
             reportResult(result, enchantmentRegistry, enchantCommand = null)
 
             val expectedXpSeed = if (result.itemThrows == ManipulateResult.NO_DUMMY) {
-                resolvedXpSeed ?: return@withRunScope
+                crackedXpSeed ?: return@withRunScope
             } else {
                 if (result.itemThrows > 0) {
                     setRunState(runToken, ManipulationState.Throwing)
@@ -260,49 +269,35 @@ internal object EnchantmentCracker {
     private suspend fun searchGuarded(
         stack: ItemStack,
         filters: EnchantmentFilters,
+        playerSeed: Long?,
+        crackedXpSeed: Int?,
         enchantmentRegistry: Registry<Enchantment>
     ): SearchOutcome {
-        while (true) {
-            val playerSeed = PlayerRng.currentSeed
-            val crackedXpSeed = XpSeedTracker.crackedXpSeed
+        var unexpectedCall: RngCallType? = null
+        var result: ManipulateResult? = null
 
-            var unexpectedEvent: RngEvent? = null
-            var result: ManipulateResult? = null
-
-            coroutineScope {
-                var searchJob: Job? = null
-                val removeListener = PlayerRng.addListener { event ->
-                    if (unexpectedEvent == null) {
-                        unexpectedEvent = event
-                        searchJob?.cancel()
-                    }
-                }
-
-                try {
-                    searchJob = launch {
-                        result =
-                            EnchantmentSearch.search(stack, filters, playerSeed, crackedXpSeed, enchantmentRegistry)
-                    }
-
-                    searchJob.join()
-                } finally {
-                    removeListener()
+        coroutineScope {
+            var searchJob: Job? = null
+            val removeListener = PlayerRng.addListener { event ->
+                if (unexpectedCall == null) {
+                    unexpectedCall = event.type
+                    searchJob?.cancel()
                 }
             }
 
-            when (val event = unexpectedEvent) {
-                null -> return SearchOutcome.Completed(result, crackedXpSeed)
-
-                is RngEvent.Maintained -> {
-                    if (PlayerRng.currentSeed == null) {
-                        return SearchOutcome.UnexpectedRng(event.type)
-                    }
+            try {
+                searchJob = launch {
+                    result =
+                        EnchantmentSearch.search(stack, filters, playerSeed, crackedXpSeed, enchantmentRegistry)
                 }
 
-                is RngEvent.Enchanted,
-                is RngEvent.Reset -> return SearchOutcome.UnexpectedRng(event.type)
+                searchJob.join()
+            } finally {
+                removeListener()
             }
         }
+
+        return unexpectedCall?.let { SearchOutcome.UnexpectedRng(it) } ?: SearchOutcome.Completed(result)
     }
 
     private suspend fun throwRequiredItems(throwsNeeded: Int, retryCommand: String?): Boolean {
