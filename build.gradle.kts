@@ -46,7 +46,15 @@ loom {
     runs {
         named("client") {
             mixinAgent.set(true)
-            jvmArguments.add("-XX:+AllowEnhancedClassRedefinition")
+            jvmArguments.addAll(
+                javaToolchains.launcherFor(java.toolchain).map { launcher ->
+                    if (launcher.metadata.vendor.contains("JetBrains", ignoreCase = true)) {
+                        listOf("-XX:+AllowEnhancedClassRedefinition")
+                    } else {
+                        emptyList()
+                    }
+                }
+            )
         }
 
         remove(getByName("server"))
